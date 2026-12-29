@@ -26,7 +26,7 @@ test.each([
 
 test('skips a block type this app does not know and keeps the rest', () => {
   const result = parseLayout(layoutOf({ id: 'x', type: 'video' }, text('ok')));
-  expect(result?.skipped).toEqual([{ slot: 'top', index: 0, id: 'x', reason: 'unknown-type' }]);
+  expect(result?.skipped).toEqual([{ slot: 'top', path: [0], id: 'x', reason: 'unknown-type' }]);
   expect(result?.layout.slots.top.map((b) => b.id)).toEqual(['ok']);
 });
 
@@ -42,6 +42,6 @@ test.each(['https://evil.example', '/admin', 'javascript:alert(1)', '/sale', '/p
   'rejects a link outside the allowlist: %s',
   (href) => {
     const result = parseLayout(layoutOf(bannerTo(href), text('ok')));
-    expect(result?.skipped).toEqual([{ slot: 'top', index: 0, id: 'hero', reason: 'invalid' }]);
+    expect(result?.skipped).toEqual([{ slot: 'top', path: [0], id: 'hero', reason: 'invalid' }]);
   },
 );

@@ -1,5 +1,6 @@
-import type { Block } from './schema';
+import type { BlockProps as PropsOf } from '@anuraghq/crumbs';
 import type { Product } from './products';
+import type { Block, BlockType } from './schema';
 
 /** What blocks need from the app or dashboard around them. Blocks never import a router or storage. */
 export type BlockHost = {
@@ -9,7 +10,4 @@ export type BlockHost = {
   onCopyCode(code: string): Promise<boolean>;
 };
 
-export type BlockProps<T extends Block['type']> = {
-  block: Extract<Block, { type: T }>;
-  host: BlockHost;
-};
+export type BlockProps<T extends BlockType> = PropsOf<Extract<Block, { type: T }>, BlockHost>;

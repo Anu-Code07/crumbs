@@ -1,10 +1,12 @@
-export type ArtName =
-  | 'doughnut'
-  | 'eclair'
-  | 'laddoos'
-  | 'kaju-katli'
-  | 'gingerbread'
-  | 'plum-cake';
+export const artNames = [
+  'doughnut',
+  'eclair',
+  'laddoos',
+  'kaju-katli',
+  'gingerbread',
+  'plum-cake',
+] as const;
+export type ArtName = (typeof artNames)[number];
 
 /** Money is whole paise, so totals never pick up floating-point errors. */
 export type Product = {

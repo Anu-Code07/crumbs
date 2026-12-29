@@ -15,7 +15,7 @@ const published = {
   license: 'MIT',
   main: './index.js',
   types: './index.d.ts',
-  exports: { '.': entry('index'), './parser': entry('parser'), './package.json': './package.json' },
+  exports: { '.': entry('index'), './schema': entry('schema'), './package.json': './package.json' },
   sideEffects: false,
   peerDependencies,
   publishConfig: { access: 'public' },

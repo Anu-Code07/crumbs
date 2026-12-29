@@ -4,29 +4,32 @@ import { Carousel } from './blocks/Carousel';
 import { Countdown } from './blocks/Countdown';
 import { Coupon } from './blocks/Coupon';
 import { Grid, hasProducts } from './blocks/Grid';
+import { Group } from './blocks/Group';
+import { ButtonPiece, Heading, Paragraph, Picture } from './blocks/pieces';
+import { ProductPiece } from './blocks/ProductPiece';
 import { TextCard } from './blocks/TextCard';
 import type { BlockHost } from './host';
-import { parseLayout, type Block, type SlotName, type ThemeName } from './schema';
+import { findProduct } from './products';
+import { schema } from './schema';
 import { layout } from './theme';
 
-/** Crumbs' blocks, registered with the SDK. A type in schema.ts without an entry here won't compile. */
-export const { CrumbsProvider, ServerSlot, pickLayout } = createCrumbs<
-  Block,
-  ThemeName,
-  SlotName,
-  BlockHost
->({
-  parse: parseLayout,
+/** Which component draws which name in the JSON. A missing one won't compile. */
+export const { CrumbsProvider, ServerSlot, pickLayout } = createCrumbs(schema, {
   gap: layout.blockGap,
-  blocks: {
-    banner: { Component: Banner },
-    carousel: { Component: Carousel },
-    grid: {
-      Component: Grid,
-      isVisible: (block, host) => hasProducts(block, host.products),
-    },
-    coupon: { Component: Coupon },
-    countdown: { Component: Countdown },
-    text: { Component: TextCard },
+}).components<BlockHost>({
+  banner: Banner,
+  carousel: Carousel,
+  grid: { component: Grid, isVisible: (block, host) => hasProducts(block, host.products) },
+  coupon: Coupon,
+  countdown: Countdown,
+  text: TextCard,
+  heading: Heading,
+  paragraph: Paragraph,
+  picture: Picture,
+  button: ButtonPiece,
+  product: {
+    component: ProductPiece,
+    isVisible: (block, host) => findProduct(host.products, block.productId) !== undefined,
   },
+  group: Group,
 });

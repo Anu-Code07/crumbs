@@ -1,8 +1,7 @@
 import { Component, type ReactNode } from 'react';
-import type { BaseBlock } from './parser';
 
 type Props = {
-  block: BaseBlock;
+  block: { id: string };
   children: ReactNode;
   onError?: ((blockId: string, error: Error) => void) | undefined;
 };

@@ -1,40 +1,33 @@
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { z } from 'zod';
-import { createParser, createCrumbs } from '..';
+import { createCrumbs, defineSchema } from '..';
 
-const blockSchema = z.discriminatedUnion('type', [
-  z.object({ id: z.string(), type: z.literal('note'), text: z.string() }),
-  z.object({ id: z.string(), type: z.literal('stock'), item: z.string() }),
-]);
-type Block = z.infer<typeof blockSchema>;
 type Host = { stock: Record<string, number>; broken?: boolean };
 
-const parse = createParser({
+const schema = defineSchema({
   version: 1,
   themes: ['light'],
   slots: ['top', 'bottom'],
-  blockSchema,
-  blockTypes: ['note', 'stock'],
+  blocks: { note: { text: z.string() }, stock: { item: z.string() } },
+  containers: { card: {} },
 });
+const { parse } = schema;
 
-const { CrumbsProvider, ServerSlot, pickLayout } = createCrumbs<Block, 'light', 'top' | 'bottom', Host>(
-  {
-    parse,
-    gap: 16,
-    blocks: {
-      note: { Component: ({ block }) => <Text>{block.text}</Text> },
-      stock: {
-        isVisible: (block, host) => block.item in host.stock,
-        Component: ({ block, host }) => {
-          if (host.broken) throw new Error('boom');
-          return <Text>{`${block.item}: ${host.stock[block.item]}`}</Text>;
-        },
-      },
+const { CrumbsProvider, ServerSlot, pickLayout } = createCrumbs(schema, {
+  gap: 16,
+}).components<Host>({
+  card: ({ children }) => <View testID="card">{children}</View>,
+  note: ({ block }) => <Text>{block.text}</Text>,
+  stock: {
+    isVisible: (block, host) => block.item in host.stock,
+    component: ({ block, host }) => {
+      if (host.broken) throw new Error('boom');
+      return <Text>{`${block.item}: ${host.stock[block.item]}`}</Text>;
     },
   },
-);
+});
 
 const host: Host = { stock: { cups: 3 } };
 const note = (id: string, text: string) => ({ id, type: 'note', text });
@@ -103,6 +96,41 @@ test('a crash while deciding visibility is contained too', async () => {
   expect(texts()).toEqual(['still here']);
   expect(onBlockError).toHaveBeenCalledWith('cups', expect.any(TypeError));
   jest.restoreAllMocks();
+});
+
+describe('a UI the server put together', () => {
+  const card = (id: string, ...children: unknown[]) => ({ id, type: 'card', children });
+
+  test('draws the pieces inside each other', async () => {
+    await render(
+      show(
+        { top: [card('outer', note('a', 'one'), card('inner', stock('cups'))), note('b', 'two')] },
+        <ServerSlot name="top" />,
+      ),
+    );
+    expect(texts()).toEqual(['one', 'cups: 3', 'two']);
+    const [outer, inner] = screen.getAllByTestId('card');
+    expect(within(outer!).getByText('one')).toBeOnTheScreen();
+    expect(within(inner!).queryByText('one')).toBeNull();
+  });
+
+  test('disappears when nothing inside would show', async () => {
+    const slots = { top: [card('c', card('d', stock('plates')))], bottom: [note('n', 'x')] };
+    await render(show(slots, <ServerSlot name="top" fallback={<Text>built-in</Text>} />));
+    expect(texts()).toEqual(['built-in']);
+  });
+
+  test('loses only the piece that crashes', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const onBlockError = jest.fn();
+    const slots = { top: [card('c', stock('cups'), note('a', 'still here'))] };
+    await render(
+      show(slots, <ServerSlot name="top" />, { host: { ...host, broken: true }, onBlockError }),
+    );
+    expect(texts()).toEqual(['still here']);
+    expect(onBlockError).toHaveBeenCalledWith('cups', expect.any(Error));
+    jest.restoreAllMocks();
+  });
 });
 
 test('a slot outside a provider explains itself', async () => {
