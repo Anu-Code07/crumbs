@@ -32,7 +32,7 @@ test('reports each skipped block with its slot, position and reason', () => {
     }),
   );
   expect(result.layout.slots).toEqual({ top: [note('a')], bottom: [note('b')] });
-  expect(result.skipped).toEqual([
+  expect(result.skipped).toMatchObject([
     { slot: 'top', path: [0], id: 'v', reason: 'unknown-type' },
     { slot: 'top', path: [2], id: 'n', reason: 'invalid' },
     { slot: 'top', path: [3], reason: 'invalid' },
@@ -42,13 +42,13 @@ test('reports each skipped block with its slot, position and reason', () => {
 
 test('skips a slot this app does not have', () => {
   const result = good(doc({ top: [note('a')], sidebar: [note('b')] }));
-  expect(result.skipped).toEqual([{ slot: 'sidebar', path: [], reason: 'unknown-slot' }]);
+  expect(result.skipped).toMatchObject([{ slot: 'sidebar', path: [], reason: 'unknown-slot' }]);
 });
 
 test('a damaged slot does not take the others down', () => {
   const result = good(doc({ top: 'oops', bottom: [note('a')] }));
   expect(result.layout.slots).toEqual({ top: [], bottom: [note('a')] });
-  expect(result.skipped).toEqual([{ slot: 'top', path: [], reason: 'invalid' }]);
+  expect(result.skipped).toMatchObject([{ slot: 'top', path: [], reason: 'invalid' }]);
 });
 
 test('uses the first theme when it does not know the one asked for', () => {
@@ -90,12 +90,10 @@ test('names from JavaScript itself are not mistaken for blocks or slots', () => 
   const result = good(odd);
   expect(result.layout.theme).toBe('light');
   expect(result.layout.slots.top.map((b) => b.id)).toEqual(['__proto__']);
-  expect(result.skipped).toContainEqual({
-    slot: 'top',
-    path: [1],
-    id: 'x',
-    reason: 'unknown-type',
-  });
+  expect(result.skipped).toMatchObject([
+    { slot: 'top', path: [1], id: 'x', reason: 'unknown-type' },
+    { slot: 'constructor', reason: 'unknown-slot' },
+  ]);
 });
 
 test('one block can be checked alone, for an editor', () => {
@@ -131,7 +129,7 @@ describe('containers', () => {
   test('lose only the children that are wrong, and say where they were', () => {
     const result = good(note('a'), row('r', note('b'), { id: 'v', type: 'video' }, note('a')));
     expect(result.layout.slots.top).toEqual([note('a'), row('r', note('b'))]);
-    expect(result.skipped).toEqual([
+    expect(result.skipped).toMatchObject([
       { slot: 'top', path: [1, 1], id: 'v', reason: 'unknown-type' },
       { slot: 'top', path: [1, 2], id: 'a', reason: 'duplicate-id' },
     ]);
@@ -139,7 +137,7 @@ describe('containers', () => {
 
   test('need a list of children', () => {
     const result = good(note('a'), { id: 'r', type: 'row', gap: 's' });
-    expect(result.skipped).toEqual([{ slot: 'top', path: [1], id: 'r', reason: 'invalid' }]);
+    expect(result.skipped).toMatchObject([{ slot: 'top', path: [1], id: 'r', reason: 'invalid' }]);
   });
 
   test('nested without end are cut off instead of crashing the app', () => {
@@ -147,7 +145,7 @@ describe('containers', () => {
     for (let i = 0; i < 50_000; i += 1) deep = row(`r${i}`, deep);
     const result = good(note('a'), deep);
     expect(result.layout.slots.top[0]).toEqual(note('a'));
-    expect(result.skipped).toEqual([expect.objectContaining({ reason: 'too-deep' })]);
+    expect(result.skipped).toMatchObject([{ reason: 'too-deep' }]);
   });
 
   test('have the same depth limit in an editor as on the phone', () => {
@@ -199,4 +197,38 @@ test('a field check that throws costs one block, not the layout', () => {
 test.each(['id', 'type', 'children'])('the field name "%s" is reserved', (name) => {
   const blocks = { note: { [name]: z.string() } } as Record<string, {}>;
   expect(() => defineSchema({ version: 1, themes: ['a'], slots: ['b'], blocks })).toThrow(name);
+});
+
+test('every skipped block says which one it is, where, and what is wrong', () => {
+  const { parse } = defineSchema({
+    version: 2,
+    themes: ['dark'],
+    slots: ['top', 'bottom'],
+    blocks: { coupon: { code: z.string().regex(/^[A-Z]+$/, 'use capital letters') } },
+    containers: { row: {} },
+  });
+  const coupon = (id: string, code: unknown) => ({ id, type: 'coupon', code });
+  const children = [coupon('a', 'OK'), coupon('offer', 'no'), coupon('a', 'OK')];
+  const row = { id: 'r', type: 'row', children };
+  const top = [row, coupon('b', 'OK'), { id: 'v', type: 'video' }, null];
+  expect(parse(doc({ top, bottom: 'oops', side: [] })).skipped.map((s) => s.message)).toEqual([
+    'coupon "offer" at top[0][1]: code: use capital letters',
+    'coupon "a" at top[0][2]: another block already has this id',
+    'video "v" at top[2]: this app\'s schema has no block called "video"',
+    expect.stringMatching(/^Block at top\[3\]: ./),
+    'Slot "bottom" must be a list of blocks',
+    'This app\'s schema has no slot called "side"',
+  ]);
+});
+
+test('an editor can read the fields of each block', () => {
+  const { fields } = defineSchema({
+    version: 1,
+    themes: ['dark'],
+    slots: ['top'],
+    blocks: { note: { text: z.string().meta({ label: 'Words' }) } },
+    containers: { row: { gap: z.enum(['s', 'm']) } },
+  });
+  expect(Object.keys(fields)).toEqual(['note', 'row']);
+  expect(Object.keys(fields.row)).toEqual(['gap']);
 });

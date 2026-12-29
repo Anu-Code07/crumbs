@@ -38,7 +38,7 @@ JSON ──> schema.parse ──> Layout ──> CrumbsProvider ──> ServerSl
 
 ## Following the live layout
 - **What:** the app shows the cached layout at once, then asks the server, then listens for changes.
-- **Where:** `apps/mobile/src/data/useLiveLayout.ts`. It knows a `LayoutSource`, not Supabase.
+- **Where:** `packages/crumbs/live.ts`. It knows a `LayoutSource`, not Supabase, which is why it could move from the app into the SDK unchanged. The app's source is in `apps/mobile/src/data/supabase.ts`.
 - **Flutter equivalent:** a repository interface with a `Stream`, injected into a Cubit.
 - **Trade-off:** Realtime only says that something changed, so there is one extra request. In return, starting, waking and changing all use the same path.
 - **The bug to know about:** answers can arrive out of order. Each request gets a number, and an answer is dropped only when a newer one has already arrived. Dropping it as soon as a newer request *starts* loses good data if that newer request then fails.
@@ -53,7 +53,7 @@ JSON ──> schema.parse ──> Layout ──> CrumbsProvider ──> ServerSl
 - **What:** server data is checked once, where it enters. After that, types can be trusted.
 - **Where:** `defineSchema` in `packages/crumbs/schema.ts`. It returns the good blocks plus the reason each bad one was skipped.
 - **Flutter equivalent:** a `fromJson` in the data layer that drops bad items instead of throwing, returning a pure domain entity.
-- **Trade-off:** a mistake in a layout never crashes the app, but it can go unnoticed. So skips are reported and logged.
+- **Trade-off:** a mistake in a layout never crashes the app, but it can go unnoticed. So every skip carries a message, and development builds draw it on screen.
 
 ## Ports: `BlockHost`
 - **What:** blocks receive what they need from outside. They never import the router, clipboard or storage.
@@ -72,6 +72,12 @@ JSON ──> schema.parse ──> Layout ──> CrumbsProvider ──> ServerSl
 - **Where:** `BlockDefinitions` in `packages/crumbs/createCrumbs.tsx`, a type with one required entry per block type.
 - **Flutter equivalent:** `switch` over a Dart 3 sealed class.
 - **Trade-off:** the SDK needs one type cast inside, so that every app using it needs none.
+
+## One schema, three uses
+- **What:** the schema checks the JSON, gives the components their types, and tells the dashboard what form to draw.
+- **Where:** `.meta()` in `packages/blocks/schema.ts`, read by `readField` in `apps/dashboard/src/blockCatalog.ts`.
+- **Flutter equivalent:** what `json_serializable` and a form builder would each generate, but read at runtime with no build step.
+- **Trade-off:** the contract now holds a few words meant for editors. In return, a new block can't be missing from the dashboard.
 
 ## Theme through context
 - **What:** a theme is data. Blocks ask for `theme.hero`, never for a colour.

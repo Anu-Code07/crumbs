@@ -1,6 +1,6 @@
 {
   "name": "@anuraghq/crumbs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "main": "index.ts",
   "types": "index.ts",
@@ -11,7 +11,10 @@
   },
   "jest": {
     "preset": "jest-expo",
-    "resolver": "react-native-reanimated/jest/resolver.js"
+    "resolver": "react-native-reanimated/jest/resolver.js",
+    "modulePathIgnorePatterns": [
+      "<rootDir>/dist"
+    ]
   },
   "peerDependencies": {
     "react": ">=19",

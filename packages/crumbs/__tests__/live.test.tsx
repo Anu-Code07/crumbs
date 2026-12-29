@@ -1,17 +1,26 @@
-import everyday from '@crumbs/blocks/examples/everyday.json';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import {
-  useLiveLayout,
-  type LayoutCache,
-  type LayoutSource,
-  type Release,
-} from '../data/useLiveLayout';
+import { z } from 'zod';
+import { createCrumbs, defineSchema, type LayoutCache, type LayoutSource, type Release } from '..';
+
+const schema = defineSchema({
+  version: 1,
+  themes: ['everyday'],
+  slots: ['top'],
+  blocks: { text: { body: z.string() } },
+});
+const { useLiveLayout } = createCrumbs(schema).components({ text: () => null });
+const layoutOf = (id: string) => ({
+  schemaVersion: 1,
+  theme: 'everyday',
+  slots: { top: [{ id, type: 'text', body: id }] },
+});
+const bundled = layoutOf('bundled');
 
 const doc = (id: string) => ({
   versionId: `version-${id}`,
   trialId: null,
-  layout: { schemaVersion: 1, theme: 'everyday', slots: { top: [{ id, type: 'text', body: id }] } },
+  layout: layoutOf(id),
 });
 const flush = () => act(async () => {});
 
@@ -42,7 +51,9 @@ function fakes(live: Release[], cached: string | null = null) {
 async function start(live: Release | null, cached?: string, offline = false) {
   const all = fakes(live ? [live] : [], cached);
   all.server.offline = offline;
-  const hook = await renderHook(() => useLiveLayout(all.source, all.cache));
+  const hook = await renderHook(() =>
+    useLiveLayout({ source: all.source, cache: all.cache, bundled }),
+  );
   await flush();
   const shown = () => hook.result.current.layout.slots.top[0]?.id;
   const publish = async (...next: Release[]) => {
@@ -90,7 +101,7 @@ test.each([
   ['a damaged cache', '{"schema'],
 ])('offline with %s, it starts from the bundled layout', async (_name, cached) => {
   const { shown } = await start(null, cached, true);
-  expect(shown()).toBe(everyday.slots.top[0]!.id);
+  expect(shown()).toBe('bundled');
 });
 
 test('a bad publish changes neither the screen nor the cache', async () => {
@@ -102,7 +113,10 @@ test('a bad publish changes neither the screen nor the cache', async () => {
 
 test('a phone that cannot read the version on trial gets the one everyone else has', async () => {
   const { hook, shown, store, publish } = await start(doc('one'));
-  await publish({ versionId: 'trial', trialId: 'trial', layout: { schemaVersion: 99 } }, doc('two'));
+  await publish(
+    { versionId: 'trial', trialId: 'trial', layout: { schemaVersion: 99 } },
+    doc('two'),
+  );
   expect(shown()).toBe('two');
   expect(hook.result.current.versionId).toBe('version-two');
   expect(JSON.parse(store.value!)).toEqual(doc('two'));
@@ -211,4 +225,37 @@ test('stops listening when it goes away', async () => {
   const { hook, server } = await start(doc('one'));
   await hook.unmount();
   expect(server.stopped).toBe(true);
+});
+
+test('needs only a way to fetch: no cache and no change listener', async () => {
+  const source: LayoutSource = { fetchLive: async () => [doc('live')] };
+  const { result } = await renderHook(() => useLiveLayout({ source, bundled }));
+  await flush();
+  expect(result.current.versionId).toBe('version-live');
+});
+
+test('a host or callback that is new on every render does not fetch again', async () => {
+  const source = { fetchLive: jest.fn(async () => [doc('live')]) };
+  const hook = await renderHook(() => useLiveLayout({ source, bundled, onWarning: () => {} }));
+  await flush();
+  await hook.rerender({});
+  await flush();
+  expect(source.fetchLive).toHaveBeenCalledTimes(1);
+});
+
+test('warnings name the block and what is wrong with it', async () => {
+  const onWarning = jest.fn();
+  const layout = layoutOf('good');
+  layout.slots.top.push({ id: 'offer', type: 'text' } as never);
+  const source: LayoutSource = { fetchLive: async () => [{ versionId: 'v7', layout }] };
+  const { result } = await renderHook(() => useLiveLayout({ source, bundled, onWarning }));
+  await flush();
+  expect(onWarning.mock.calls[0][0]).toMatch(/v7[^]*text "offer" at top\[1\]: body: /);
+  expect(result.current.skipped).toHaveLength(1);
+});
+
+test('a broken bundled layout fails at once and says why', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const hook = renderHook(() => useLiveLayout({ source: null, bundled: { schemaVersion: 9 } }));
+  await expect(hook).rejects.toThrow('newer-version');
 });

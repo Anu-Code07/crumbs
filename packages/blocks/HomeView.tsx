@@ -1,4 +1,4 @@
-import type { BlockFailure } from '@anuraghq/crumbs';
+import type { BlockFailure, Skipped } from '@anuraghq/crumbs';
 import { useRef, type ReactNode } from 'react';
 import { StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
@@ -19,17 +19,35 @@ type Props = {
   /** Reports when the user scrolls away from the top, and when they return. */
   onAtTopChange?: (atTop: boolean) => void;
   onBlockError?: (failure: BlockFailure) => void;
+  /** Blocks that parsing dropped. Drawn as notes when showProblems is on. */
+  skipped?: readonly Skipped[];
+  showProblems?: boolean;
 };
 
+/** One list for every render, so the default doesn't redraw every block. */
+const nothingSkipped: readonly Skipped[] = [];
 const THEME_FADE_MS = 400;
 /** Close enough to the top that a changing layout won't surprise anyone. */
 const AT_TOP = 8;
 
 /** Home: React code with two slots the server fills. The dashboard preview shows this same view. */
-export function HomeView({ layout, host, onBlockError, ...rest }: Props) {
+export function HomeView({
+  layout,
+  host,
+  onBlockError,
+  skipped = nothingSkipped,
+  showProblems = false,
+  ...rest
+}: Props) {
   return (
     <ThemeProvider name={layout.theme}>
-      <CrumbsProvider layout={layout} host={host} {...(onBlockError && { onBlockError })}>
+      <CrumbsProvider
+        layout={layout}
+        host={host}
+        skipped={skipped}
+        showProblems={showProblems}
+        {...(onBlockError && { onBlockError })}
+      >
         <HomeScroll {...rest} />
       </CrumbsProvider>
     </ThemeProvider>

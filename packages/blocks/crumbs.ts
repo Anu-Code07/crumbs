@@ -14,7 +14,7 @@ import { schema } from './schema';
 import { layout } from './theme';
 
 /** Which component draws which name in the JSON. A missing one won't compile. */
-export const { CrumbsProvider, ServerSlot, pickLayout } = createCrumbs(schema, {
+export const { CrumbsProvider, ServerSlot, pickLayout, useLiveLayout } = createCrumbs(schema, {
   gap: layout.blockGap,
 }).components<BlockHost>({
   banner: Banner,

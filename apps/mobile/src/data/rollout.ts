@@ -1,17 +1,13 @@
-type Version = { versionId: string; layout: unknown };
+import type { Release } from '@crumbs/blocks';
 
-/** One published version, as the phone stores and shows it. */
-export type Release = Version & {
-  /** The version on trial while a rollout runs, on both sides of it. Null when there is none. */
-  trialId: string | null;
-};
+type Version = { versionId: string; layout: unknown };
 
 /** What is live: one version for a share of phones, and the one before for the rest. */
 export type Rollout = { percent: number; version: Version; fallback: Version | null };
 
 /**
  * The versions this phone may show, best first. A phone on the new version can still use the
- * fallback, in case its app is too old to read the new one.
+ * fallback, in case its app is too old to read the new one. Both sides carry the trial's id.
  */
 export function versionsFor(deviceId: string, { percent, version, fallback }: Rollout): Release[] {
   if (!fallback) return [{ ...version, trialId: null }];

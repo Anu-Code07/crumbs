@@ -180,6 +180,28 @@ describe('a UI the server put together', () => {
   });
 });
 
+describe('showProblems', () => {
+  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
+  afterEach(() => jest.restoreAllMocks());
+  const slots = { top: [stock('cups'), { id: 'n', type: 'note' }] };
+  const result = parse(doc(slots));
+  const props = { skipped: result.skipped, host: { ...host, broken: true } };
+  const slot = <ServerSlot name="top" fallback={<Text>built-in</Text>} />;
+
+  test('draws what was skipped and what crashed, where it would have been', async () => {
+    await render(show(slots, slot, { ...props, showProblems: true }));
+    expect(texts()).toEqual([
+      expect.stringMatching(/^note "n" at top\[1\]: text: /),
+      'stock "cups" crashed: boom',
+    ]);
+  });
+
+  test('is off by default, so users never see it', async () => {
+    await render(show(slots, slot, props));
+    expect(texts()).toEqual(['built-in']);
+  });
+});
+
 test('a slot outside a provider explains itself', async () => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   await expect(render(<ServerSlot name="top" />)).rejects.toThrow('CrumbsProvider');

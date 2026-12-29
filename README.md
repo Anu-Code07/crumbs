@@ -51,7 +51,7 @@ A block travels from JSON to screen like this:
 | Events are kept once per phone, version and rollout | Results compare phones, not taps, and sending twice is harmless | No tap counts, and events made offline are lost |
 | Prices come from the app's data, not the layout | A layout can't show a wrong price | A layout can only name products |
 
-Longer notes, with Flutter comparisons: [docs/LEARNING.md](docs/LEARNING.md).
+Longer notes, with Flutter comparisons: [docs/LEARNING.md](docs/LEARNING.md). To add a block of your own in three edits: [docs/ADD-A-BLOCK.md](docs/ADD-A-BLOCK.md).
 
 ## Run it
 

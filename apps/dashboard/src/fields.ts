@@ -10,7 +10,10 @@ export const getIn = (value: object, path: string): unknown =>
 export function setIn(value: object, path: string, next: unknown): object {
   const [key = '', ...rest] = path.split('.');
   const child = (value as Tree)[key];
-  return { ...value, [key]: rest.length ? setIn(child as object, rest.join('.'), next) : next };
+  return {
+    ...value,
+    [key]: rest.length ? setIn((child ?? {}) as object, rest.join('.'), next) : next,
+  };
 }
 
 type Issue = z.core.$ZodIssue;
@@ -19,7 +22,6 @@ type Issue = z.core.$ZodIssue;
 export function errorFor(field: Field, issues: Issue[]): string | null {
   const issue = issues.find(({ path }) => `${path.join('.')}.`.startsWith(`${field.path}.`));
   if (!issue) return null;
-  if (field.kind === 'code') return 'Use 3 to 12 capital letters or numbers';
   if (field.kind === 'date') return 'Pick a date and time';
   if (field.kind === 'checks') return 'Pick at least one';
   if (issue.code === 'too_big') return `Use ${issue.maximum} characters or fewer`;

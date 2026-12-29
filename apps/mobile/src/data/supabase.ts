@@ -1,8 +1,8 @@
+import type { LayoutCache, LayoutSource } from '@crumbs/blocks';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getDeviceId } from './deviceId';
 import { versionsFor } from './rollout';
-import type { LayoutCache, LayoutSource } from './useLiveLayout';
 import type { ShopEvent } from './useTracker';
 
 const SCREEN = 'home';

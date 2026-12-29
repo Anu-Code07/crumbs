@@ -28,7 +28,14 @@ export type SkipReason = 'unknown-slot' | 'unknown-type' | 'invalid' | 'duplicat
  * What was dropped and why, so the host can log it. The path leads through containers:
  * [2, 0] is the first child of the slot's third block. An empty path means the whole slot.
  */
-export type Skipped = { slot: string; path: number[]; id?: string; reason: SkipReason };
+export type Skipped = {
+  slot: string;
+  path: number[];
+  id?: string;
+  reason: SkipReason;
+  /** For a developer: which block, where, and what is wrong with it. */
+  message: string;
+};
 
 export type RefusalReason = 'not-a-layout' | 'newer-version' | 'too-damaged' | 'empty';
 
@@ -45,6 +52,8 @@ export type Schema<
   version: number;
   themes: readonly [Theme, ...Theme[]];
   slots: readonly Slot[];
+  /** Each block's own fields by type, so an editor can build its form from them. */
+  fields: { readonly [T in keyof Blocks & string]: z.ZodRawShape };
   /** Checks one block, for example while someone edits it. */
   block: z.ZodType<Blocks[keyof Blocks]>;
   /**
@@ -133,9 +142,10 @@ export function defineSchema<
   /** A schema's own checks may throw on data they didn't expect. That is a broken block, not a crash. */
   const checkBlock = (raw: unknown) => {
     try {
-      return shallow.safeParse(raw).data;
-    } catch {
-      return undefined;
+      const { data, error } = shallow.safeParse(raw);
+      return { data, problem: error ? wordsFor(error.issues) : '' };
+    } catch (error) {
+      return { data: undefined, problem: `a check in the schema threw: ${String(error)}` };
     }
   };
 
@@ -150,11 +160,20 @@ export function defineSchema<
   ]);
   const knownSlots: ReadonlySet<string> = new Set(slots);
 
-  const describeSkip = (raw: unknown): Pick<Skipped, 'id' | 'reason'> => {
-    if (typeof raw !== 'object' || raw === null) return { reason: 'invalid' };
-    const { id, type } = raw as { id?: unknown; type?: unknown };
-    const reason = typeof type === 'string' && !knownTypes.has(type) ? 'unknown-type' : 'invalid';
-    return typeof id === 'string' ? { id, reason } : { reason };
+  const describeSkip = (
+    raw: unknown,
+    where: string,
+    problem: string,
+  ): Pick<Skipped, 'id' | 'reason' | 'message'> => {
+    const { id, type } = (raw ?? {}) as { id?: unknown; type?: unknown };
+    const unknown = typeof type === 'string' && !knownTypes.has(type);
+    return {
+      ...(typeof id === 'string' && { id }),
+      reason: unknown ? 'unknown-type' : 'invalid',
+      message: `${nameOf(raw)} at ${where}: ${
+        unknown ? `this app's schema has no block called "${type}"` : problem
+      }`,
+    };
   };
 
   const parse = (input: unknown): ParseResult<Layout<Block, Theme, Slot>> => {
@@ -169,18 +188,30 @@ export function defineSchema<
     const parseBlocks = (raws: unknown[], slot: Slot, parents: number[]): Block[] =>
       raws.flatMap((raw, index) => {
         const path = [...parents, index];
+        const where = `${slot}[${path.join('][')}]`;
         if (path.length > MAX_DEPTH) {
-          skipped.push({ slot, path, reason: 'too-deep' });
+          skipped.push({
+            slot,
+            path,
+            reason: 'too-deep',
+            message: `${nameOf(raw)} at ${where}: blocks can nest ${MAX_DEPTH} deep at most`,
+          });
           return [];
         }
-        const parsed = checkBlock(raw);
+        const { data: parsed, problem } = checkBlock(raw);
         if (!parsed) {
-          skipped.push({ slot, path, ...describeSkip(raw) });
+          skipped.push({ slot, path, ...describeSkip(raw, where, problem) });
           return [];
         }
         const { id, type } = parsed;
         if (seen.has(id)) {
-          skipped.push({ slot, path, id, reason: 'duplicate-id' });
+          skipped.push({
+            slot,
+            path,
+            id,
+            reason: 'duplicate-id',
+            message: `${nameOf(raw)} at ${where}: another block already has this id`,
+          });
           return [];
         }
         seen.add(id);
@@ -193,7 +224,8 @@ export function defineSchema<
       const raws = outer.data.slots[slot];
       if (raws === undefined) return [];
       if (Array.isArray(raws)) return parseBlocks(raws, slot, []);
-      skipped.push({ slot, path: [], reason: 'invalid' });
+      const message = `Slot "${slot}" must be a list of blocks`;
+      skipped.push({ slot, path: [], reason: 'invalid', message });
       return [];
     };
 
@@ -202,7 +234,9 @@ export function defineSchema<
       Block[]
     >;
     for (const slot of Object.keys(outer.data.slots)) {
-      if (!knownSlots.has(slot)) skipped.push({ slot, path: [], reason: 'unknown-slot' });
+      if (knownSlots.has(slot)) continue;
+      const message = `This app's schema has no slot called "${slot}"`;
+      skipped.push({ slot, path: [], reason: 'unknown-slot', message });
     }
     const reason = whyUnusable(seen.size, skipped);
     if (reason) return { ok: false, reason, skipped };
@@ -211,8 +245,25 @@ export function defineSchema<
     return { ok: true, layout: { theme, slots: filled }, skipped };
   };
 
-  return { version, themes, slots, block, parse };
+  const fields = { ...leaves, ...containers } as unknown as Schema<
+    BlocksFrom<Leaves, Containers>,
+    Theme,
+    Slot
+  >['fields'];
+  return { version, themes, slots, fields, block, parse };
 }
+
+/** 'coupon "offer"', or as much of that as can be read. */
+function nameOf(raw: unknown): string {
+  const { id, type } = (raw ?? {}) as { id?: unknown; type?: unknown };
+  const name = typeof type === 'string' ? type : 'Block';
+  return typeof id === 'string' ? `${name} "${id}"` : name;
+}
+
+const wordsFor = (issues: readonly z.core.$ZodIssue[]): string =>
+  issues
+    .map(({ path, message }) => (path.length > 0 ? `${path.join('.')}: ${message}` : message))
+    .join('; ');
 
 const versionOf = (input: unknown): number => {
   const found = (input as { schemaVersion?: unknown } | null)?.schemaVersion;

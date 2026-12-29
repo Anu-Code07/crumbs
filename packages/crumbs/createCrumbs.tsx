@@ -1,5 +1,6 @@
 import {
   createContext,
+  Fragment,
   useContext,
   useMemo,
   useState,
@@ -9,6 +10,8 @@ import {
 import { View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { BlockBoundary } from './BlockBoundary';
+import { liveLayoutHook } from './live';
+import { ProblemNote } from './ProblemNote';
 import type { AnySchema, BlocksOf, LayoutOf, RefusalReason, Skipped, SlotOf } from './schema';
 
 /** Containers also receive their children, already drawn and ready to place. */
@@ -38,10 +41,12 @@ export type Refusal = {
 };
 
 /** The host can be left out when blocks don't need one. */
-type HostProp<Host> = undefined extends Host ? { host?: Host } : { host: Host };
+export type HostProp<Host> = undefined extends Host ? { host?: Host } : { host: Host };
 type PickArgs<Host> = undefined extends Host
   ? [host?: Host, onRefused?: (refusal: Refusal) => void]
   : [host: Host, onRefused?: (refusal: Refusal) => void];
+
+const nothingSkipped: readonly Skipped[] = [];
 
 const MOVE_MS = 400;
 const glide = LinearTransition.duration(MOVE_MS).reduceMotion(ReduceMotion.System);
@@ -72,7 +77,13 @@ function connect<S extends AnySchema, Host>(
   type Slot = SlotOf<S>;
   type Layout = LayoutOf<S>;
   type OnBlockError = (failure: BlockFailure) => void;
-  type Value = { layout: Layout; host: Host; onBlockError: OnBlockError | undefined };
+  type Value = {
+    layout: Layout;
+    host: Host;
+    onBlockError: OnBlockError | undefined;
+    skipped: readonly Skipped[];
+    showProblems: boolean;
+  };
 
   const Context = createContext<Value | null>(null);
 
@@ -100,6 +111,10 @@ function connect<S extends AnySchema, Host>(
   type ProviderProps = {
     layout: Layout;
     onBlockError?: OnBlockError;
+    /** What parsing dropped, for showProblems to draw. */
+    skipped?: readonly Skipped[];
+    /** Draws a note for each skipped or crashed block. Meant for __DEV__, never for users. */
+    showProblems?: boolean;
     children: ReactNode;
   } & HostProp<Host>;
 
@@ -107,9 +122,19 @@ function connect<S extends AnySchema, Host>(
    * The host is what blocks may ask the app for: data and callbacks. Keep the same object
    * between renders unless it really changed, because a new one redraws every block.
    */
-  function CrumbsProvider({ layout, onBlockError, children, ...rest }: ProviderProps) {
+  function CrumbsProvider({
+    layout,
+    onBlockError,
+    skipped = nothingSkipped,
+    showProblems = false,
+    children,
+    ...rest
+  }: ProviderProps) {
     const host = rest.host as Host;
-    const value = useMemo(() => ({ layout, host, onBlockError }), [layout, host, onBlockError]);
+    const value = useMemo(
+      () => ({ layout, host, onBlockError, skipped, showProblems }),
+      [layout, host, onBlockError, skipped, showProblems],
+    );
     return <Context.Provider value={value}>{children}</Context.Provider>;
   }
 
@@ -120,14 +145,26 @@ function connect<S extends AnySchema, Host>(
   function ServerSlot({ name, fallback = null }: { name: Slot; fallback?: ReactNode }) {
     const value = useContext(Context);
     if (!value) throw new Error('ServerSlot needs a CrumbsProvider above it');
-    const { layout, host, onBlockError } = value;
+    const { layout, host, onBlockError, skipped, showProblems } = value;
     const [crashes, setCrashes] = useState<Crashes>({ layout, host, ids: [] });
     // Crashes count only for what they were drawn from. New data deserves a fresh try.
     const crashed = crashes.layout === layout && crashes.host === host ? crashes.ids : [];
 
     const blocks = blocksIn(layout, name);
-    if (!blocks.some((block) => !crashed.includes(block.id) && mayShow(block, host))) {
-      return fallback;
+    const notes = showProblems
+      ? skipped
+          .filter((skip) => skip.slot === name)
+          .map(({ message, path }) => <ProblemNote key={`skip-${path.join('-')}`} text={message} />)
+      : [];
+    // With problems on, crashed blocks stay, because their notes are drawn in their place.
+    const keepCrashed = showProblems && crashed.length > 0;
+    if (
+      !keepCrashed &&
+      !blocks.some((block) => !crashed.includes(block.id) && mayShow(block, host))
+    ) {
+      return notes.length > 0
+        ? [...notes, <Fragment key="fallback">{fallback}</Fragment>]
+        : fallback;
     }
     const onCrash = (id: string) =>
       setCrashes((before) => ({
@@ -135,17 +172,19 @@ function connect<S extends AnySchema, Host>(
         host,
         ids: before.layout === layout && before.host === host ? [...before.ids, id] : [id],
       }));
-    return blocks.map((block) => (
+    const drawn = blocks.map((block) => (
       <Animated.View key={block.id} layout={glide} entering={appear}>
         <SafeBlock
           block={block}
           host={host}
           onBlockError={onBlockError}
           onCrash={onCrash}
+          showProblems={showProblems}
           spaceBelow={gap}
         />
       </Animated.View>
     ));
+    return [...notes, ...drawn];
   }
 
   type Crashes = { layout: Layout; host: Host; ids: string[] };
@@ -153,15 +192,23 @@ function connect<S extends AnySchema, Host>(
     block: Block;
     host: Host;
     onBlockError: OnBlockError | undefined;
+    showProblems: boolean;
     /** Set for a slot's own blocks. Inside a container, the container does the spacing. */
     spaceBelow?: number;
   };
 
   function SafeBlock({ onCrash, ...props }: BlockViewProps & { onCrash?(id: string): void }) {
-    const { block, host, onBlockError } = props;
+    const { block, host, onBlockError, showProblems } = props;
     return (
       <BlockBoundary
         drawnFrom={[block, host]}
+        renderError={
+          showProblems
+            ? ({ message }) => (
+                <ProblemNote text={`${block.type} "${block.id}" crashed: ${message}`} />
+              )
+            : undefined
+        }
         onError={(error) => {
           onCrash?.(block.id);
           onBlockError?.({ blockId: block.id, blockType: block.type, error });
@@ -173,11 +220,17 @@ function connect<S extends AnySchema, Host>(
   }
 
   /** Owns the space below a block, so a hidden or failed block leaves no gap. */
-  function BlockView({ block, host, onBlockError, spaceBelow }: BlockViewProps) {
+  function BlockView({ block, host, onBlockError, showProblems, spaceBelow }: BlockViewProps) {
     if (!isVisible(block, host)) return null;
     const { component: Component } = definitionOf(block);
     const children = block.children?.map((child) => (
-      <SafeBlock key={child.id} block={child} host={host} onBlockError={onBlockError} />
+      <SafeBlock
+        key={child.id}
+        block={child}
+        host={host}
+        onBlockError={onBlockError}
+        showProblems={showProblems}
+      />
     ));
     const content = children ? (
       <Component block={block} host={host}>
@@ -217,5 +270,9 @@ function connect<S extends AnySchema, Host>(
     return null;
   }
 
-  return { CrumbsProvider, ServerSlot, pickLayout };
+  const useLiveLayout = liveLayoutHook<Layout, Host>((candidate, host, onRefused) =>
+    pickLayout([candidate], ...([host, onRefused] as unknown as PickArgs<Host>)),
+  );
+
+  return { CrumbsProvider, ServerSlot, pickLayout, useLiveLayout };
 }

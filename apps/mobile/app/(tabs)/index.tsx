@@ -11,7 +11,7 @@ const logBlockError = ({ blockId, blockType, error }: BlockFailure) =>
   console.warn(`Block "${blockId}" (${blockType}) failed to render`, error);
 
 export default function HomeScreen() {
-  const { layout, setSettled, track, showNext } = useCurrentLayout();
+  const { layout, skipped, setSettled, track, showNext } = useCurrentLayout();
   const { count } = useBag();
   const insets = useSafeAreaInsets();
   const atTop = useRef(true);
@@ -56,6 +56,8 @@ export default function HomeScreen() {
       middle={<BagStrip />}
       onAtTopChange={onAtTopChange}
       onBlockError={logBlockError}
+      skipped={skipped}
+      showProblems={__DEV__}
     />
   );
 }

@@ -5,14 +5,16 @@ type Props = {
   drawnFrom: readonly unknown[];
   children: ReactNode;
   onError(error: Error): void;
+  /** Shown instead of a failed block. Nothing when left out. */
+  renderError?: ((error: Error) => ReactNode) | undefined;
 };
 
 /** Hides one failing block so the rest of the screen survives. Only a class can catch render errors. */
-export class BlockBoundary extends Component<Props, { failed: boolean }> {
-  state = { failed: false };
+export class BlockBoundary extends Component<Props, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
   }
 
   componentDidCatch(error: Error) {
@@ -21,10 +23,11 @@ export class BlockBoundary extends Component<Props, { failed: boolean }> {
 
   componentDidUpdate({ drawnFrom }: Props) {
     const changed = drawnFrom.some((value, index) => value !== this.props.drawnFrom[index]);
-    if (this.state.failed && changed) this.setState({ failed: false });
+    if (this.state.error && changed) this.setState({ error: null });
   }
 
   render() {
-    return this.state.failed ? null : this.props.children;
+    const { error } = this.state;
+    return error ? (this.props.renderError?.(error) ?? null) : this.props.children;
   }
 }

@@ -23,7 +23,56 @@ npx expo install @anuraghq/crumbs zod react-native-reanimated react-native-workl
 
 Tested with React Native 0.88, React 19.3, Reanimated 4.7 and Zod 4.
 
-## Quick start
+## Try it in one file
+
+Paste this over `App.tsx` in a new Expo app. No server needed.
+
+```tsx
+import { createCrumbs, defineSchema, type LayoutSource } from '@anuraghq/crumbs';
+import { ScrollView, Text } from 'react-native';
+import { z } from 'zod';
+
+// 1. What the server may send. "id" and "type" are added for you.
+const schema = defineSchema({
+  version: 1,
+  themes: ['light'],
+  slots: ['top'],
+  blocks: { title: { text: z.string().max(40) } },
+});
+
+// 2. Which component draws each block.
+const { CrumbsProvider, ServerSlot, useLiveLayout } = createCrumbs(schema).components({
+  title: ({ block }) => <Text style={{ fontSize: 28 }}>{block.text}</Text>,
+});
+
+// 3. The layout shipped with the app, for a first start without a network.
+const layoutSaying = (text: string) => ({
+  schemaVersion: 1,
+  theme: 'light',
+  slots: { top: [{ id: 'hello', type: 'title', text }] },
+});
+
+// 4. Your server. This one is pretend: swap the body for a fetch() to your own API.
+const source: LayoutSource = {
+  fetchLive: async () => [{ versionId: '1', layout: layoutSaying('Hello from the server') }],
+};
+
+export default function App() {
+  const { layout, skipped } = useLiveLayout({ source, bundled: layoutSaying('Hello, offline') });
+  return (
+    <CrumbsProvider layout={layout} skipped={skipped} showProblems={__DEV__}>
+      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 80 }}>
+        <ServerSlot name="top" />
+        <Text>Your own React code</Text>
+      </ScrollView>
+    </CrumbsProvider>
+  );
+}
+```
+
+To see what happens when a server gets it wrong, make "Hello from the server" longer than 40 characters. The app keeps its bundled layout, and the console says why.
+
+## In a real app
 
 **1. Describe what the server may send.** `id` and `type` are added for you.
 
@@ -56,7 +105,7 @@ import { schema } from './schema';
 
 type Host = { prices: Record<string, string> };
 
-export const { CrumbsProvider, ServerSlot, pickLayout } = createCrumbs(schema, {
+export const { CrumbsProvider, ServerSlot, useLiveLayout } = createCrumbs(schema, {
   gap: 16,
 }).components<Host>({
   title: ({ block }) => <Text>{block.text}</Text>,
@@ -67,20 +116,45 @@ export const { CrumbsProvider, ServerSlot, pickLayout } = createCrumbs(schema, {
 });
 ```
 
-**3. Leave slots in your screen.**
+**3. Say where layouts come from.** Crumbs handles retries, caching, late answers and waking up; you only fetch.
+
+```ts
+// live.ts
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { LayoutCache, LayoutSource } from '@anuraghq/crumbs';
+
+export const source: LayoutSource = {
+  fetchLive: async () => {
+    const response = await fetch('https://your.api/layouts/home');
+    if (!response.ok) throw new Error(`Layout request failed: ${response.status}`);
+    const { id, layout } = await response.json();
+    return [{ versionId: id, layout }];
+  },
+  // Optional: call listener() when a push or socket message says something changed.
+  // onChange: (listener) => { ...; return () => stopListening(); },
+};
+
+export const cache: LayoutCache = {
+  read: () => AsyncStorage.getItem('home-layout'),
+  write: (raw) => AsyncStorage.setItem('home-layout', raw),
+};
+```
+
+**4. Leave slots in your screen.**
 
 ```tsx
 // Home.tsx
 import { Text } from 'react-native';
-import { CrumbsProvider, pickLayout, ServerSlot } from './crumbs';
+import bundled from './home.json';
+import { CrumbsProvider, ServerSlot, useLiveLayout } from './crumbs';
+import { cache, source } from './live';
 
 const host = { prices: { ring: '₹120' } };
 
-export function Home({ live, cached, bundled }: Record<'live' | 'cached' | 'bundled', unknown>) {
-  const picked = pickLayout([live, cached, bundled], host);
-  if (!picked) return null;
+export function Home() {
+  const { layout, skipped } = useLiveLayout({ source, cache, bundled, host });
   return (
-    <CrumbsProvider layout={picked.layout} host={host}>
+    <CrumbsProvider layout={layout} host={host} skipped={skipped} showProblems={__DEV__}>
       <ServerSlot name="top" />
       <Text>Your own React code</Text>
       <ServerSlot name="bottom" fallback={<Text>Nothing from the server</Text>} />
@@ -89,7 +163,7 @@ export function Home({ live, cached, bundled }: Record<'live' | 'cached' | 'bund
 }
 ```
 
-**4. Send JSON.** Bring your own API; Crumbs never fetches.
+**5. Send JSON.** Any API will do. Put one like this in `home.json` too.
 
 ```json
 {
@@ -111,6 +185,14 @@ export function Home({ live, cached, bundled }: Record<'live' | 'cached' | 'bund
 }
 ```
 
+## See what's wrong
+
+With `showProblems`, a skipped or crashed block leaves a note where it would have been. The console gets the same words:
+
+```
+title "hello" at top[0]: text: Too big: expected string to have <=40 characters
+```
+
 ## When the server gets it wrong
 
 | It sends | What happens |
@@ -126,8 +208,12 @@ export function Home({ live, cached, bundled }: Record<'live' | 'cached' | 'bund
 
 | | |
 |---|---|
-| `defineSchema({ version, themes, slots, blocks, containers })` | Returns `block`, a Zod schema for checking one block in an editor, and `parse(json)`, which gives `{ ok: true, layout, skipped }` or `{ ok: false, reason, skipped }`. Import it from `@anuraghq/crumbs/schema` to use it on a server: it has no React in it. |
-| `createCrumbs(schema, { gap }).components<Host>({ ... })` | Returns `CrumbsProvider`, `ServerSlot` and `pickLayout`. |
+| `defineSchema({ version, themes, slots, blocks, containers })` | Returns `block`, a Zod schema for checking one block in an editor, `fields`, the fields of each block for building its form, and `parse(json)`, which gives `{ ok: true, layout, skipped }` or `{ ok: false, reason, skipped }`. Import it from `@anuraghq/crumbs/schema` to use it on a server: it has no React in it. |
+| `createCrumbs(schema, { gap }).components<Host>({ ... })` | Returns `CrumbsProvider`, `ServerSlot`, `useLiveLayout` and `pickLayout`. |
+| `useLiveLayout({ source, cache?, bundled, host, onWarning? })` | Shows cached, then live, and follows changes. Gives `{ layout, skipped, versionId, trialId, setSettled, preview }`. |
+| `setSettled(false)` | Holds a new layout back, for example while someone has scrolled down. `true` lets it in. |
+| `source.fetchLive()` | The versions this phone may show, best first: if the app can't read one, the next is tried. |
+| `showProblems`, `skipped` | `CrumbsProvider` props that draw what went wrong. For development. |
 | `{ component, isVisible }` | Use in place of a component when a block may have nothing to draw. |
 | `pickLayout(candidates, host, onRefused?)` | The first usable layout as `{ layout, skipped, index }`, or `null`. `onRefused` hears why each earlier one was passed over. |
 | `host` | Whatever your blocks need from the app: data, navigation, callbacks. Leave it out if they need nothing. |
@@ -140,7 +226,8 @@ Raise `version` only when older apps would misread a new layout. Adding a block 
 ## Good to know
 
 - **Keep `layout` and `host` stable.** Use `useMemo` or state, not a new object on every render. A new one redraws every block and retries the ones that crashed.
-- **Fetching and caching are yours.** Plan for retries, answers that arrive out of order, and starting offline.
+- **Create `source` and `cache` outside your component.** A new one starts the fetching again. `host` and `onWarning` may change freely.
+- **Need full control?** Skip `useLiveLayout` and give `pickLayout` your own live, cached and bundled JSON.
 - **Slots draw every block.** That suits a home screen, not an endless feed.
 - **Avoid Zod transforms if you save parsed layouts.** The saved result has to pass the same schema again.
 - `id`, `type` and `children` are reserved field names.

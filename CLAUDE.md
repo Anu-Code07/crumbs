@@ -17,7 +17,7 @@ This is a portfolio project. The parts that matter most are the live publish, sa
 - npm workspaces monorepo, TypeScript in strict mode
 - `apps/mobile`: Expo, Expo Router, Reanimated
 - `apps/dashboard`: Vite and React, with `react-native-web`, so the preview renders the real app components
-- `packages/crumbs`: the generic server-driven UI SDK (published as `@anuraghq/crumbs`): `defineSchema`, `createCrumbs`, `CrumbsProvider`, `ServerSlot`, `pickLayout`. Knows nothing about Crumbs.
+- `packages/crumbs`: the generic server-driven UI SDK (published as `@anuraghq/crumbs`): `defineSchema`, `createCrumbs`, `CrumbsProvider`, `ServerSlot`, `useLiveLayout`, `pickLayout`. Knows nothing about Crumbs.
 - `packages/blocks`: Crumbs' schema, theme, block components and `HomeView`, registered with the SDK. Imported by both apps.
 - Supabase: Postgres, Realtime, auth and row-level security
 - EAS Update for JavaScript updates
