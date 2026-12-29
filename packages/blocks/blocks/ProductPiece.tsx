@@ -30,7 +30,8 @@ export function ProductPiece({ block, host }: BlockProps<'product'>) {
         </Text>
         <Text maxFontSizeMultiplier={1.7} style={[type.body, { color: muted }]}>
           {price}
-          {oldPrice && <Text style={styles.old}> {oldPrice}</Text>}
+          {oldPrice && ' '}
+          {oldPrice && <Text style={styles.old}>{oldPrice}</Text>}
         </Text>
       </View>
     </Pressable>

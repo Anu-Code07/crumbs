@@ -93,7 +93,7 @@ header .pill {
 }
 main {
   display: grid;
-  grid-template-columns: minmax(300px, 1fr) minmax(420px, 1.4fr) minmax(280px, 1fr);
+  grid-template-columns: minmax(300px, 1fr) minmax(450px, 1.4fr) minmax(280px, 1fr);
 }
 .blocks,
 .settings {
@@ -238,7 +238,7 @@ li[data-over] {
 }
 .phone {
   display: flex;
-  width: 376px;
+  width: 410px;
   height: 780px;
   border: 10px solid var(--ink);
   border-radius: 54px;
