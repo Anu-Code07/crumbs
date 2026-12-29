@@ -7,13 +7,13 @@ import {
   type,
   useTheme,
   type Product,
+  Icon,
 } from '@crumbs/blocks';
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon } from '../components/Icon';
 import { goBack } from '../navigation';
 import { AddToBagButton } from './AddToBagButton';
 import { BiteableDoughnut } from './BiteableDoughnut';

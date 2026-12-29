@@ -1,8 +1,8 @@
+import { HomeHeader } from '@crumbs/blocks';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { Pressable, Text } from 'react-native';
 import { BagProvider, useBag } from '../bag/BagContext';
-import { Header } from '../components/Header';
 
 const open = (initialUrl: string) => renderRouter('./app', { initialUrl });
 
@@ -84,9 +84,12 @@ test('the bag counts what was added and hides its badge at zero', async () => {
       </Pressable>
     );
   }
+  function Header() {
+    return <HomeHeader bagCount={useBag().count} />;
+  }
   await render(
     <BagProvider>
-      <Header onTitleLongPress={undefined} />
+      <Header />
       <AddButton />
     </BagProvider>,
   );

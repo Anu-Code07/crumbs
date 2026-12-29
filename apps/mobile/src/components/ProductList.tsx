@@ -1,8 +1,7 @@
-import { layout, ProductGrid, type, useTheme, type Product } from '@crumbs/blocks';
+import { layout, ProductGrid, type, useTheme, type Product, Icon } from '@crumbs/blocks';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack, openLink } from '../navigation';
-import { Icon } from './Icon';
 
 /** Where category and sale links land. */
 export function ProductList({ title, products }: { title: string; products: Product[] }) {

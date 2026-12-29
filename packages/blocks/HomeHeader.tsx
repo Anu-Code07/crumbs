@@ -1,11 +1,12 @@
-import { fonts, layout, onAccent, useTheme } from '@crumbs/blocks';
 import { StyleSheet, Text, View } from 'react-native';
-import { useBag } from '../bag/BagContext';
 import { Icon } from './Icon';
+import { fonts, layout, onAccent } from './theme';
+import { useTheme } from './ThemeContext';
 
-export function Header({ onTitleLongPress }: { onTitleLongPress: (() => void) | undefined }) {
+type Props = { bagCount: number; onTitleLongPress?: (() => void) | undefined };
+
+export function HomeHeader({ bagCount: count, onTitleLongPress }: Props) {
   const theme = useTheme();
-  const { count } = useBag();
 
   return (
     <View style={styles.row}>

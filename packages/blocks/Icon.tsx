@@ -1,5 +1,5 @@
-import { Decorative } from '@crumbs/blocks';
 import Svg, { Path } from 'react-native-svg';
+import { Decorative } from './art/Decorative';
 
 const icons = {
   bag: { box: 20, d: 'M3 7H17L16 18H4Z M7 7V5A3 3 0 0 1 13 5V7' },

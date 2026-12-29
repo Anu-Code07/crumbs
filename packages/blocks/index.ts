@@ -8,5 +8,7 @@ export { Decorative } from './art/Decorative';
 export { Doughnut } from './art/Doughnut';
 export { ProductArt } from './art/ProductArt';
 export { ProductGrid } from './blocks/ProductGrid';
+export { HomeHeader } from './HomeHeader';
 export { HomeView } from './HomeView';
+export { Icon, type IconName } from './Icon';
 export * from './sdui';

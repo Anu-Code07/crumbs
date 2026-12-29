@@ -1,7 +1,6 @@
-import { fonts, onAccent, radius, useTheme } from '@crumbs/blocks';
+import { fonts, onAccent, radius, useTheme, Icon, type IconName } from '@crumbs/blocks';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Icon, type IconName } from './Icon';
 
 const tabs: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Shop', icon: 'shop' },
