@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
-type Bag = { count: number; add(productId: string): void };
+type Bag = { count: number; productIds: readonly string[]; add(productId: string): void };
 
 const BagContext = createContext<Bag | null>(null);
 
@@ -10,6 +10,7 @@ export function BagProvider({ children }: { children: ReactNode }) {
   const bag = useMemo<Bag>(
     () => ({
       count: productIds.length,
+      productIds,
       add: (productId) => setProductIds((ids) => [...ids, productId]),
     }),
     [productIds],

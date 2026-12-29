@@ -5,11 +5,22 @@ Written for someone who knows Flutter. Each section says what the pattern is, wh
 ## The path of one layout
 
 ```
-JSON ──> parseLayout ──> Layout ──> LayoutRenderer ──> BlockBoundary ──> Banner, Grid, ...
-(untrusted)  (checks once)  (trusted)   (switch on type)   (contains crashes)   (draw)
-                                                                  ▲
-                                             BlockHost: products, onNavigate, onCopyCode
+JSON ──> parseLayout ──> Layout ──> SduiProvider ──> ServerSlot ──> BlockBoundary ──> Banner, Grid, ...
+(untrusted) (checks once) (trusted)  (shares it)     (picks blocks)  (contains crashes)  (draw)
 ```
+
+## The SDK and the app
+- **What:** `packages/sdui` is a reusable SDK. `packages/blocks` registers Crumbs' own blocks with it. `apps/mobile` is the app.
+- **Where:** `createSdui({ parse, blocks })` in `packages/blocks/sdui.ts` is the only place they meet.
+- **Flutter equivalent:** a pure Dart package with a widget registry, and an app that registers its widgets at start-up.
+- **Trade-off:** a registry is less direct than importing a component. In return the SDK can be tested with made-up blocks and reused in another app.
+
+## Slots: React code and server blocks on one screen
+- **What:** a screen is ordinary React. `<ServerSlot name="top" />` marks a place the server may fill.
+- **Where:** `packages/blocks/HomeView.tsx`. The bag strip between the slots is plain React.
+- **Flutter equivalent:** a `ServerSlot(name: 'top')` widget among the other children of a `Column`.
+- **Trade-off:** the app decides *where* server content can go, and the server decides *what* goes there. A new slot needs an app release.
+- **Why publish all slots together:** one theme, one version, one rollback. Publishing slots separately could put a Diwali banner above a Christmas grid.
 
 ## Server-driven UI
 - **What:** the server sends which blocks to show and in what order. The app already contains the code for every block.
@@ -19,27 +30,27 @@ JSON ──> parseLayout ──> Layout ──> LayoutRenderer ──> BlockBoun
 
 ## One trust boundary
 - **What:** server data is checked once, where it enters. After that, types can be trusted.
-- **Where:** `parseLayout`. It returns the good blocks plus the reason each bad one was skipped.
+- **Where:** `createParser` in `packages/sdui/parser.ts`. It returns the good blocks plus the reason each bad one was skipped.
 - **Flutter equivalent:** a `fromJson` in the data layer that drops bad items instead of throwing, returning a pure domain entity.
 - **Trade-off:** a mistake in a layout never crashes the app, but it can go unnoticed. So skips are reported and logged.
 
 ## Ports: `BlockHost`
 - **What:** blocks receive what they need from outside. They never import the router, clipboard or storage.
-- **Where:** `packages/blocks/host.ts`. The app's version is in `apps/mobile/app/(tabs)/index.tsx`.
+- **Where:** `packages/blocks/host.ts`. The app's version is in `apps/mobile/src/data/host.ts`.
 - **Flutter equivalent:** an abstract class in the domain layer, implemented by the app and passed in through the constructor.
 - **Trade-off:** a little more passing of props. In return, the dashboard can show the real blocks with a host that doesn't navigate, and tests need no router.
 
 ## An error boundary for each block
 - **What:** if a block throws while rendering, only that block disappears.
-- **Where:** `BlockBoundary.tsx`. React only supports this with a class component.
+- **Where:** `packages/sdui/BlockBoundary.tsx`. React only supports this with a class component.
 - **Flutter equivalent:** `ErrorWidget.builder`, but for one part of the tree.
 - **Trade-off:** it catches rendering errors only. Errors in taps, timers and promises need their own handling.
 
-## An exhaustive switch
-- **What:** adding a block type to the schema fails the type check until `LayoutRenderer` draws it.
-- **Where:** `block satisfies never` in `renderBlock`.
+## An exhaustive registry
+- **What:** adding a block type to the schema fails the type check until a component is registered for it. A mistyped slot name fails too.
+- **Where:** `BlockDefinitions` in `packages/sdui/createSdui.tsx`, a type with one required entry per block type.
 - **Flutter equivalent:** `switch` over a Dart 3 sealed class.
-- **Trade-off:** none worth mentioning. It protects our code at compile time; `parseLayout` protects against the server at runtime.
+- **Trade-off:** the SDK needs one type cast inside, so that every app using it needs none.
 
 ## Theme through context
 - **What:** a theme is data. Blocks ask for `theme.hero`, never for a colour.

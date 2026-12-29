@@ -27,12 +27,11 @@ const glide = LinearTransition.duration(MOVE_MS).reduceMotion(ReduceMotion.Syste
 const appear = FadeIn.duration(MOVE_MS).reduceMotion(ReduceMotion.System);
 
 /** Ties a parser to the components that draw its blocks. Call it once per app. */
-export function createSdui<
-  B extends BaseBlock,
-  Theme extends string,
-  Slot extends string,
-  Host,
->({ parse, blocks, gap }: Config<B, Theme, Slot, Host>) {
+export function createSdui<B extends BaseBlock, Theme extends string, Slot extends string, Host>({
+  parse,
+  blocks,
+  gap,
+}: Config<B, Theme, Slot, Host>) {
   type Layout = SduiLayout<B, Theme, Slot>;
   type OnBlockError = (blockId: string, error: Error) => void;
   type Value = { layout: Layout; host: Host; onBlockError: OnBlockError | undefined };

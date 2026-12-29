@@ -62,6 +62,19 @@ test('an address that does not exist offers a way back', async () => {
   expect(screen).toHavePathname('/');
 });
 
+test('the bag strip appears between the server blocks once there is something in it', async () => {
+  await open('/');
+  expect(screen.queryByText(/in your bag/)).toBeNull();
+  await fireEvent.press(screen.getByRole('link', { name: /Strawberry ring/ }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Add to bag' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByLabelText('1 dessert in your bag, ₹120')).toBeOnTheScreen();
+  const order = screen
+    .getAllByTestId(/^(block-categories|bag-strip|block-picks)$/)
+    .map((view) => view.props.testID);
+  expect(order).toEqual(['block-categories', 'bag-strip', 'block-picks']);
+});
+
 test('the bag counts what was added and hides its badge at zero', async () => {
   function AddButton() {
     const { add } = useBag();

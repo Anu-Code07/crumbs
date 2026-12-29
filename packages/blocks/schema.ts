@@ -1,3 +1,4 @@
+import { createParser, type SduiLayout } from '@crumbs/sdui/parser';
 import { z } from 'zod';
 
 const route = z.string().regex(/^\/(product|category|sale)\/[a-z0-9-]+$/);
@@ -40,68 +41,19 @@ export const blockSchema = z.discriminatedUnion('type', [
 /** Raise this when a change to the format would make an older app misread a layout. */
 export const SCHEMA_VERSION = 1;
 
-const envelope = z.object({
-  schemaVersion: z.number().int().min(1).max(SCHEMA_VERSION),
-  theme: z.string(),
-  blocks: z.array(z.unknown()),
-});
+export const themeNames = ['everyday', 'diwali', 'christmas'] as const;
+export const slotNames = ['top', 'bottom'] as const;
 
 export type Block = z.infer<typeof blockSchema>;
-export const themeNames = ['everyday', 'diwali', 'christmas'] as const;
 export type ThemeName = (typeof themeNames)[number];
-export type Layout = { theme: ThemeName; blocks: Block[] };
-export type SkipReason = 'unknown-type' | 'invalid' | 'duplicate-id';
-/** Where the block sat in the payload and why it was dropped, so the host can log it. */
-export type SkippedBlock = { index: number; id?: string; reason: SkipReason };
-export type ParseResult = { layout: Layout; skipped: SkippedBlock[] };
+export type SlotName = (typeof slotNames)[number];
+export type Layout = SduiLayout<Block, ThemeName, SlotName>;
 
-const blockTypes: ReadonlySet<string> = new Set(
-  blockSchema.options.map((option) => option.shape.type.value),
-);
-
-/**
- * Decides whether what survived parsing is worth showing. Returning false sends
- * the caller to the last good layout instead.
- *
- * TODO(developer): today one good block is enough, even if nine were skipped.
- */
-export function isUsable(kept: Block[], _skipped: SkippedBlock[]): boolean {
-  return kept.length > 0;
-}
-
-/**
- * Returns null when the payload isn't a layout, is written for a newer app, or isn't usable.
- * The caller then falls back to the cached or bundled layout.
- */
-export function parseLayout(input: unknown): ParseResult | null {
-  const outer = envelope.safeParse(input);
-  if (!outer.success) return null;
-
-  const blocks: Block[] = [];
-  const skipped: SkippedBlock[] = [];
-  const seen = new Set<string>();
-
-  outer.data.blocks.forEach((raw, index) => {
-    const parsed = blockSchema.safeParse(raw);
-    if (!parsed.success) {
-      skipped.push(describeSkip(raw, index));
-    } else if (seen.has(parsed.data.id)) {
-      skipped.push({ index, id: parsed.data.id, reason: 'duplicate-id' });
-    } else {
-      seen.add(parsed.data.id);
-      blocks.push(parsed.data);
-    }
-  });
-  if (!isUsable(blocks, skipped)) return null;
-
-  // A theme this app version doesn't know falls back to everyday.
-  const theme = themeNames.find((name) => name === outer.data.theme) ?? 'everyday';
-  return { layout: { theme, blocks }, skipped };
-}
-
-function describeSkip(raw: unknown, index: number): SkippedBlock {
-  if (typeof raw !== 'object' || raw === null) return { index, reason: 'invalid' };
-  const { id, type } = raw as { id?: unknown; type?: unknown };
-  const reason = typeof type === 'string' && !blockTypes.has(type) ? 'unknown-type' : 'invalid';
-  return typeof id === 'string' ? { index, id, reason } : { index, reason };
-}
+/** The contract shared by the app, the dashboard and the server. No React in this file. */
+export const parseLayout = createParser<Block, ThemeName, SlotName>({
+  version: SCHEMA_VERSION,
+  themes: themeNames,
+  slots: slotNames,
+  blockSchema,
+  blockTypes: blockSchema.options.map((option) => option.shape.type.value),
+});

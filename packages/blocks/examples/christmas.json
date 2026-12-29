@@ -1,37 +1,41 @@
 {
   "schemaVersion": 1,
   "theme": "christmas",
-  "blocks": [
-    {
-      "id": "hero",
-      "type": "banner",
-      "headline": "Gingerbread is back, 20% off",
-      "art": "gingerbread",
-      "cta": {
-        "label": "Shop Christmas",
-        "href": "/sale/christmas"
+  "slots": {
+    "top": [
+      {
+        "id": "hero",
+        "type": "banner",
+        "headline": "Gingerbread is back, 20% off",
+        "art": "gingerbread",
+        "cta": {
+          "label": "Shop Christmas",
+          "href": "/sale/christmas"
+        }
+      },
+      {
+        "id": "sale-timer",
+        "type": "countdown",
+        "label": "Sale ends in",
+        "endsAt": "2027-12-25T23:59:00+05:30"
       }
-    },
-    {
-      "id": "sale-timer",
-      "type": "countdown",
-      "label": "Sale ends in",
-      "endsAt": "2027-12-25T23:59:00+05:30"
-    },
-    {
-      "id": "picks",
-      "type": "grid",
-      "productIds": [
-        "gingerbread-pal",
-        "plum-cake"
-      ]
-    },
-    {
-      "id": "coupon",
-      "type": "coupon",
-      "title": "₹200 off",
-      "detail": "On orders over ₹1,200",
-      "code": "SANTA"
-    }
-  ]
+    ],
+    "bottom": [
+      {
+        "id": "picks",
+        "type": "grid",
+        "productIds": [
+          "gingerbread-pal",
+          "plum-cake"
+        ]
+      },
+      {
+        "id": "coupon",
+        "type": "coupon",
+        "title": "₹200 off",
+        "detail": "On orders over ₹1,200",
+        "code": "SANTA"
+      }
+    ]
+  }
 }

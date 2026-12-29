@@ -8,4 +8,5 @@ export { Decorative } from './art/Decorative';
 export { Doughnut } from './art/Doughnut';
 export { ProductArt } from './art/ProductArt';
 export { ProductGrid } from './blocks/ProductGrid';
-export { hasVisibleBlock, LayoutRenderer } from './LayoutRenderer';
+export { HomeView } from './HomeView';
+export * from './sdui';

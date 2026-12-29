@@ -15,9 +15,10 @@ This is a portfolio project. The parts that matter most are the live publish, sa
 ## Stack
 
 - npm workspaces monorepo, TypeScript in strict mode
-- `apps/mobile`: Expo, Expo Router, Reanimated, FlashList
+- `apps/mobile`: Expo, Expo Router, Reanimated
 - `apps/dashboard`: Vite and React, with `react-native-web`, so the preview renders the real app components
-- `packages/blocks`: schema, theme and every block component. Imported by both apps.
+- `packages/sdui`: the generic server-driven UI SDK: parser, `SduiProvider`, `ServerSlot`, `pickLayout`. Knows nothing about Crumbs.
+- `packages/blocks`: Crumbs' schema, theme, block components and `HomeView`, registered with the SDK. Imported by both apps.
 - Supabase: Postgres, Realtime, auth and row-level security
 - EAS Update for JavaScript updates
 
@@ -25,7 +26,7 @@ Use `npx expo install` for native packages so versions match the SDK. The develo
 
 ## How it works
 
-1. The dashboard edits a draft layout: a theme plus an ordered list of blocks.
+1. The dashboard edits a draft layout: a theme plus an ordered list of blocks for each named slot. Screens are React code; the server only fills the slots.
 2. Publish writes a new row in `layout_versions`. Rows never change after that.
 3. `releases` points to the live version, a rollout percentage and the version everyone else gets.
 4. The app hears the change through Realtime, fetches the layout, validates it and renders it.
@@ -55,7 +56,7 @@ Use `npx expo install` for native packages so versions match the SDK. The develo
 Finish and check each step before starting the next.
 
 1. Monorepo, fonts, theme, schema with tests
-2. The six blocks and `LayoutRenderer`, then the app's Home and Product screens from bundled JSON
+2. The six blocks and `HomeView`, then the app's Home and Product screens from bundled JSON
 3. Dashboard with live preview, reorder, add, remove and theme switch, saved locally
 4. Supabase: publish, Realtime, cache, rollback
 5. Staged rollout, events and a simple results view per version

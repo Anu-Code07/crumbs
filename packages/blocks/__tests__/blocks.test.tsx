@@ -188,6 +188,8 @@ describe('countdown', () => {
 });
 
 test('text card shows its sentence', async () => {
-  await show(<TextCard host={host} block={{ id: 't', type: 'text', body: 'Baked this morning.' }} />);
+  await show(
+    <TextCard host={host} block={{ id: 't', type: 'text', body: 'Baked this morning.' }} />,
+  );
   expect(screen.getByText('Baked this morning.')).toBeOnTheScreen();
 });

@@ -1,7 +1,7 @@
 import { findProduct } from '@crumbs/blocks';
 import { useLocalSearchParams } from 'expo-router';
 import { Message } from '../../src/components/Message';
-import { productsById } from '../../src/data/bundled';
+import { productsById } from '../../src/data/products';
 import { goBackToShop } from '../../src/navigation';
 import { ProductDetail } from '../../src/product/ProductDetail';
 

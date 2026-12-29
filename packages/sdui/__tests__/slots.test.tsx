@@ -19,20 +19,22 @@ const parse = createParser({
   blockTypes: ['note', 'stock'],
 });
 
-const { SduiProvider, ServerSlot, pickLayout } = createSdui<Block, 'light', 'top' | 'bottom', Host>({
-  parse,
-  gap: 16,
-  blocks: {
-    note: { Component: ({ block }) => <Text>{block.text}</Text> },
-    stock: {
-      isVisible: (block, host) => block.item in host.stock,
-      Component: ({ block, host }) => {
-        if (host.broken) throw new Error('boom');
-        return <Text>{`${block.item}: ${host.stock[block.item]}`}</Text>;
+const { SduiProvider, ServerSlot, pickLayout } = createSdui<Block, 'light', 'top' | 'bottom', Host>(
+  {
+    parse,
+    gap: 16,
+    blocks: {
+      note: { Component: ({ block }) => <Text>{block.text}</Text> },
+      stock: {
+        isVisible: (block, host) => block.item in host.stock,
+        Component: ({ block, host }) => {
+          if (host.broken) throw new Error('boom');
+          return <Text>{`${block.item}: ${host.stock[block.item]}`}</Text>;
+        },
       },
     },
   },
-});
+);
 
 const host: Host = { stock: { cups: 3 } };
 const note = (id: string, text: string) => ({ id, type: 'note', text });
@@ -110,8 +112,7 @@ test('a slot outside a provider explains itself', async () => {
 });
 
 describe('pickLayout', () => {
-  const pick = (...candidates: unknown[]) =>
-    pickLayout(candidates, host)?.layout.slots.top[0]?.id;
+  const pick = (...candidates: unknown[]) => pickLayout(candidates, host)?.layout.slots.top[0]?.id;
   const good = doc({ top: [note('cached', 'x')] });
 
   test('takes the first layout that works', () => {

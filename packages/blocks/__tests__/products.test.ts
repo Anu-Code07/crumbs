@@ -16,7 +16,9 @@ test.each([
 test('every product the examples ask for is bundled', () => {
   const known = new Set(bundledProducts.map((p) => p.id));
   const asked = [everyday, diwali, christmas].flatMap((layout) =>
-    layout.blocks.flatMap((block) => ('productIds' in block ? (block.productIds ?? []) : [])),
+    Object.values(layout.slots)
+      .flat()
+      .flatMap((block) => ('productIds' in block ? (block.productIds ?? []) : [])),
   );
   expect(asked).toHaveLength(6);
   expect(asked.filter((id) => !known.has(id))).toEqual([]);

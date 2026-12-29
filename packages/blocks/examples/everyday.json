@@ -1,38 +1,42 @@
 {
   "schemaVersion": 1,
   "theme": "everyday",
-  "blocks": [
-    {
-      "id": "hero",
-      "type": "banner",
-      "headline": "Doughnuts before noon",
-      "art": "doughnut",
-      "cta": {
-        "label": "Shop doughnuts",
-        "href": "/category/doughnuts"
+  "slots": {
+    "top": [
+      {
+        "id": "hero",
+        "type": "banner",
+        "headline": "Doughnuts before noon",
+        "art": "doughnut",
+        "cta": {
+          "label": "Shop doughnuts",
+          "href": "/category/doughnuts"
+        }
+      },
+      {
+        "id": "categories",
+        "type": "carousel",
+        "categories": [
+          "cakes",
+          "boxes",
+          "cookies"
+        ]
       }
-    },
-    {
-      "id": "categories",
-      "type": "carousel",
-      "categories": [
-        "cakes",
-        "boxes",
-        "cookies"
-      ]
-    },
-    {
-      "id": "picks",
-      "type": "grid",
-      "productIds": [
-        "strawberry-ring",
-        "pista-eclair"
-      ]
-    },
-    {
-      "id": "promise",
-      "type": "text",
-      "body": "Baked this morning, at your door by evening."
-    }
-  ]
+    ],
+    "bottom": [
+      {
+        "id": "picks",
+        "type": "grid",
+        "productIds": [
+          "strawberry-ring",
+          "pista-eclair"
+        ]
+      },
+      {
+        "id": "promise",
+        "type": "text",
+        "body": "Baked this morning, at your door by evening."
+      }
+    ]
+  }
 }
