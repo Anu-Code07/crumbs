@@ -57,6 +57,10 @@ describe('parseLayout', () => {
     expect(parseLayout(input)).toBeNull();
   });
 
+  test('rejects a layout written for a newer app', () => {
+    expect(parseLayout({ ...layoutOf(text('a')), schemaVersion: 2 })).toBeNull();
+  });
+
   test('falls back to everyday for a theme this app does not know', () => {
     const result = parseLayout({ ...layoutOf(text('a')), theme: 'holi' });
     expect(result?.layout.theme).toBe('everyday');

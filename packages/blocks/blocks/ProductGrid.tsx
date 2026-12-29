@@ -49,7 +49,10 @@ function ProductCard({ product, warm, onPress }: CardProps) {
     >
       <Decorative style={[styles.stage, { backgroundColor: stage }]}>
         <View style={[styles.floor, { backgroundColor: floor }]} />
-        <ProductArt name={product.art} stage={stage} />
+        {/* The View matters on the web, where a bare SVG would sit behind the floor. */}
+        <View>
+          <ProductArt name={product.art} stage={stage} />
+        </View>
       </Decorative>
       <Text maxFontSizeMultiplier={1.7} style={[type.itemName, { color: theme.ink }]}>{product.name}</Text>
       <View style={styles.prices}>

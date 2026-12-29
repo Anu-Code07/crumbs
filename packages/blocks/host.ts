@@ -5,7 +5,8 @@ import type { Product } from './products';
 export type BlockHost = {
   products: Record<string, Product>;
   onNavigate(href: string): void;
-  onCopyCode(code: string): void;
+  /** Resolves to whether the code reached the clipboard. */
+  onCopyCode(code: string): Promise<boolean>;
 };
 
 export type BlockProps<T extends Block['type']> = {

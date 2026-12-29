@@ -69,6 +69,10 @@ function Screen({ layout, host, header, topInset = 0, onBlockError }: Props) {
   );
 }
 
+/** False when every block would draw nothing, for example a lone grid whose products are all gone. */
+export const hasVisibleBlock = (layout: Layout, products: BlockHost['products']) =>
+  layout.blocks.some((block) => block.type !== 'grid' || hasProducts(block, products));
+
 /** Owns the space below a block, so a hidden block leaves no gap. */
 function BlockSlot({ block, host }: { block: Block; host: BlockHost }) {
   const content = renderBlock(block, host);
@@ -87,7 +91,7 @@ function renderBlock(block: Block, host: BlockHost): ReactElement | null {
     case 'carousel':
       return <Carousel block={block} host={host} />;
     case 'grid':
-      return hasProducts(block, host) ? <Grid block={block} host={host} /> : null;
+      return hasProducts(block, host.products) ? <Grid block={block} host={host} /> : null;
     case 'coupon':
       return <Coupon block={block} host={host} />;
     case 'countdown':

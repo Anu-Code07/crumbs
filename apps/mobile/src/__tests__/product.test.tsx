@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { renderRouter } from 'expo-router/testing-library';
+import { renderRouter, testRouter } from 'expo-router/testing-library';
 import * as Haptics from 'expo-haptics';
 import { AccessibilityInfo } from 'react-native';
 import { nextBites } from '../product/doughnut';
@@ -61,7 +61,7 @@ test('add to bag shows up on home', async () => {
   await renderRouter('./app', { initialUrl: '/' });
   await fireEvent.press(screen.getByRole('link', { name: /Strawberry ring/ }));
   await press('Add to bag');
-  await press('Back to shop');
+  await press('Back');
   expect(screen).toHavePathname('/');
   expect(screen.getByLabelText('Bag, 1 item')).toBeOnTheScreen();
 });
@@ -85,6 +85,17 @@ test('add to bag confirms each tap, then offers itself again', async () => {
     jest.useRealTimers();
     announce.mockRestore();
   }
+});
+
+test('the arrow goes back one screen, and "Back to shop" goes all the way', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(screen.getByRole('link', { name: 'Cakes' }));
+  await fireEvent.press(screen.getByRole('link', { name: /Plum cake/ }));
+  await press('Back');
+  expect(screen).toHavePathname('/category/cakes');
+  await testRouter.push('/product/cronut');
+  await press('Back to shop');
+  expect(screen).toHavePathname('/');
 });
 
 test.each(['cronut', 'constructor'])('an unknown dessert (%s) offers a way back', async (id) => {

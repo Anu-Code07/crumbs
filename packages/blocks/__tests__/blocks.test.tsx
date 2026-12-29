@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { Banner } from '../blocks/Banner';
 import { Carousel } from '../blocks/Carousel';
 import { Countdown } from '../blocks/Countdown';
@@ -14,7 +14,7 @@ import { ThemeProvider } from '../ThemeContext';
 const host = {
   products: Object.fromEntries(bundledProducts.map((p) => [p.id, p])),
   onNavigate: jest.fn(),
-  onCopyCode: jest.fn(),
+  onCopyCode: jest.fn(async (): Promise<boolean> => true),
 } satisfies BlockHost;
 
 const show = (ui: ReactElement) => render(<ThemeProvider name="diwali">{ui}</ThemeProvider>);
@@ -82,13 +82,33 @@ describe('coupon', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
+  const coupon = (code: string) => (
+    <Coupon
+      host={host}
+      block={{ id: 'c', type: 'coupon', title: '₹150 off', detail: 'On orders over ₹1,000', code }}
+    />
+  );
+
+  test('says when copying did not work', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    host.onCopyCode.mockResolvedValueOnce(false);
+    await show(coupon('ROSHNI'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy code ROSHNI' }));
+    expect(screen.queryByText('Copied')).toBeNull();
+    expect(screen.getByText('Not copied')).toBeOnTheScreen();
+    expect(announce).toHaveBeenCalledWith('Code not copied');
+    announce.mockRestore();
+  });
+
+  test('moves a long code below the words instead of squeezing them', async () => {
+    await show(coupon('ROSHNI'));
+    expect(screen.getByTestId('coupon')).toHaveStyle({ flexDirection: 'row' });
+    await show(coupon('CHRISTMAS100'));
+    expect(screen.getByTestId('coupon')).toHaveStyle({ flexDirection: 'column' });
+  });
+
   test('copies its code, says so, then offers it again', async () => {
-    await show(
-      <Coupon
-        host={host}
-        block={{ id: 'c', type: 'coupon', title: '₹150 off', detail: 'On orders over ₹1,000', code: 'ROSHNI' }}
-      />,
-    );
+    await show(coupon('ROSHNI'));
     await fireEvent.press(screen.getByRole('button', { name: 'Copy code ROSHNI' }));
     expect(host.onCopyCode).toHaveBeenCalledWith('ROSHNI');
     expect(screen.getByText('Copied')).toBeOnTheScreen();
@@ -148,6 +168,15 @@ describe('countdown', () => {
     await tick(5000);
     expect(screen.getAllByText('00', { includeHiddenElements: true })).toHaveLength(3);
     expect(tickers.size).toBe(0);
+  });
+
+  test('shows the right time at once when a finished sale is extended', async () => {
+    const wrap = (endsAt: string) => <ThemeProvider name="diwali">{ending(endsAt)}</ThemeProvider>;
+    await render(wrap('2027-10-29T12:00:32+05:30'));
+    await tick(5000); // Let the countdown finish and stop its timer first.
+    await tick(3_595_000);
+    await screen.rerender(wrap('2027-10-29T15:00:30+05:30'));
+    expect(screen.getByLabelText('Sale ends in 2 hours 0 minutes 0 seconds')).toBeOnTheScreen();
   });
 
   test('stops ticking when removed', async () => {

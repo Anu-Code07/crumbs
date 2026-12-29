@@ -37,8 +37,11 @@ export const blockSchema = z.discriminatedUnion('type', [
   z.object({ ...base, type: z.literal('text'), body: z.string().min(1).max(120) }),
 ]);
 
+/** Raise this when a change to the format would make an older app misread a layout. */
+export const SCHEMA_VERSION = 1;
+
 const envelope = z.object({
-  schemaVersion: z.number().int(),
+  schemaVersion: z.number().int().min(1).max(SCHEMA_VERSION),
   theme: z.string(),
   blocks: z.array(z.unknown()),
 });
@@ -67,7 +70,7 @@ export function isUsable(kept: Block[], _skipped: SkippedBlock[]): boolean {
 }
 
 /**
- * Returns null when the payload isn't a layout at all, or isn't usable.
+ * Returns null when the payload isn't a layout, is written for a newer app, or isn't usable.
  * The caller then falls back to the cached or bundled layout.
  */
 export function parseLayout(input: unknown): ParseResult | null {

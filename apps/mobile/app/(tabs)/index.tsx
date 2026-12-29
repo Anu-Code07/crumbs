@@ -9,8 +9,13 @@ import { openLink } from '../../src/navigation';
 const host: BlockHost = {
   products: productsById,
   onNavigate: openLink,
-  onCopyCode: (code) => {
-    Clipboard.setStringAsync(code).catch((error) => console.warn('Copy failed', error));
+  onCopyCode: async (code) => {
+    try {
+      return await Clipboard.setStringAsync(code);
+    } catch (error) {
+      console.warn('Copy failed', error);
+      return false;
+    }
   },
 };
 

@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
-import { goBackToShop } from '../navigation';
+import { goBack } from '../navigation';
 import { AddToBagButton } from './AddToBagButton';
 import { BiteableDoughnut } from './BiteableDoughnut';
 import {
@@ -65,8 +65,8 @@ export function ProductDetail({ product }: { product: Product }) {
       <View style={[styles.actions, { top: insets.top + 5 }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to shop"
-          onPress={goBackToShop}
+          accessibilityLabel="Back"
+          onPress={goBack}
           style={styles.back}
         >
           <Icon name="back" color={onAccent} />

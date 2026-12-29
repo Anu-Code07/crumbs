@@ -1,7 +1,7 @@
 import { layout, ProductGrid, type, useTheme, type Product } from '@crumbs/blocks';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { goBackToShop, openLink } from '../navigation';
+import { goBack, openLink } from '../navigation';
 import { Icon } from './Icon';
 
 /** Where category and sale links land. */
@@ -19,8 +19,8 @@ export function ProductList({ title, products }: { title: string; products: Prod
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to shop"
-          onPress={goBackToShop}
+          accessibilityLabel="Back"
+          onPress={goBack}
           style={[styles.back, { backgroundColor: theme.card }]}
         >
           <Icon name="back" color={theme.ink} />

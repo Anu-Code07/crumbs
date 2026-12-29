@@ -8,6 +8,14 @@ import { useTheme } from '../ThemeContext';
 export function Countdown({ block }: BlockProps<'countdown'>) {
   const theme = useTheme();
   const [now, setNow] = useState(Date.now);
+
+  // The clock stops at zero. If a new layout moves the end, catch up before drawing.
+  const [endsAt, setEndsAt] = useState(block.endsAt);
+  if (endsAt !== block.endsAt) {
+    setEndsAt(block.endsAt);
+    setNow(Date.now());
+  }
+
   const { tiles, label, done } = countdownParts(block.endsAt, now);
 
   useEffect(() => {

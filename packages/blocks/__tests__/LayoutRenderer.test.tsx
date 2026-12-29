@@ -3,12 +3,12 @@ import christmas from '../examples/christmas.json';
 import diwali from '../examples/diwali.json';
 import everyday from '../examples/everyday.json';
 import type { BlockHost } from '../host';
-import { LayoutRenderer } from '../LayoutRenderer';
+import { hasVisibleBlock, LayoutRenderer } from '../LayoutRenderer';
 import { bundledProducts } from '../products';
 import { parseLayout, type Layout } from '../schema';
 
 const products = Object.fromEntries(bundledProducts.map((p) => [p.id, p]));
-const host: BlockHost = { products, onNavigate: jest.fn(), onCopyCode: jest.fn() };
+const host: BlockHost = { products, onNavigate: jest.fn(), onCopyCode: jest.fn(async () => true) };
 
 const shownIds = () => screen.queryAllByTestId(/^block-/).map((view) => view.props.testID);
 const text = (id: string, body: string) => ({ id, type: 'text' as const, body });
@@ -39,6 +39,13 @@ test('leaves no gap for a grid whose products are all gone', async () => {
   const layout = layoutOf(text('a', 'Above'), { ...grid, productIds: ['gone'] }, text('b', 'Below'));
   await render(<LayoutRenderer layout={layout} host={host} />);
   expect(shownIds()).toEqual(['block-a', 'block-b']);
+});
+
+test('knows when a layout would show nothing', () => {
+  const goneGrid = { ...grid, productIds: ['gone'] };
+  expect(hasVisibleBlock(layoutOf(goneGrid), products)).toBe(false);
+  expect(hasVisibleBlock(layoutOf(goneGrid, text('a', 'Hi')), products)).toBe(true);
+  expect(hasVisibleBlock(layoutOf(grid), products)).toBe(true);
 });
 
 describe('when a block throws', () => {
