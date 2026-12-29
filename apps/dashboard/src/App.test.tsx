@@ -11,19 +11,19 @@ const preview = () => within(screen.getByRole('region', { name: 'Preview' }));
 const rows = () => screen.getAllByRole('listitem').map((row) => row.dataset.block);
 
 test('an edit reaches the preview and survives a reload', async () => {
-  const { unmount } = render(<App />);
+  const { unmount } = render(<App server={null} />);
   await userEvent.click(screen.getByRole('button', { name: 'Edit Banner' }));
   const headline = screen.getByLabelText('Headline');
   await userEvent.clear(headline);
   await userEvent.type(headline, 'Fresh at noon');
   expect(preview().getByText('Fresh at noon')).toBeTruthy();
   unmount();
-  render(<App />);
+  render(<App server={null} />);
   expect(preview().getByText('Fresh at noon')).toBeTruthy();
 });
 
 test('a value the app would reject shows an error and stays out of the preview', async () => {
-  render(<App />);
+  render(<App server={null} />);
   await userEvent.click(screen.getByRole('button', { name: 'Edit Banner' }));
   const headline = screen.getByLabelText('Headline');
   await userEvent.clear(headline);
@@ -33,7 +33,7 @@ test('a value the app would reject shows an error and stays out of the preview',
 });
 
 test('blocks can be added, moved, removed and brought back', async () => {
-  render(<App />);
+  render(<App server={null} />);
   const before = rows();
   await userEvent.click(screen.getByRole('button', { name: 'Add Coupon' }));
   expect(rows()).toEqual([...before, 'coupon-1']);
@@ -46,7 +46,7 @@ test('blocks can be added, moved, removed and brought back', async () => {
 });
 
 test('switching theme keeps the blocks', async () => {
-  render(<App />);
+  render(<App server={null} />);
   const before = rows();
   await userEvent.click(screen.getByRole('button', { name: 'Diwali' }));
   expect(screen.getByRole('button', { name: 'Diwali' }).getAttribute('aria-pressed')).toBe('true');
@@ -55,6 +55,6 @@ test('switching theme keeps the blocks', async () => {
 
 test('a damaged saved draft falls back to the everyday layout', () => {
   localStorage.setItem(STORAGE_KEY, '{"schemaVersion":1,"slots":');
-  render(<App />);
+  render(<App server={null} />);
   expect(rows()).toContain('hero');
 });

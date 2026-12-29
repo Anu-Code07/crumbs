@@ -12,6 +12,7 @@
   "dependencies": {
     "@crumbs/blocks": "*",
     "@expo-google-fonts/rethink-sans": "^0.4.2",
+    "@supabase/supabase-js": "^2.121.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
