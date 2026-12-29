@@ -10,11 +10,12 @@ import {
 
 const doc = (id: string) => ({
   versionId: `version-${id}`,
+  trialId: null,
   layout: { schemaVersion: 1, theme: 'everyday', slots: { top: [{ id, type: 'text', body: id }] } },
 });
 const flush = () => act(async () => {});
 
-function fakes(live: Release | null, cached: string | null = null) {
+function fakes(live: Release[], cached: string | null = null) {
   const server = { live, offline: false, notify: () => {}, stopped: false };
   const source: LayoutSource = {
     fetchLive: async () => {
@@ -39,12 +40,12 @@ function fakes(live: Release | null, cached: string | null = null) {
 }
 
 async function start(live: Release | null, cached?: string, offline = false) {
-  const all = fakes(live, cached);
+  const all = fakes(live ? [live] : [], cached);
   all.server.offline = offline;
   const hook = await renderHook(() => useLiveLayout(all.source, all.cache));
   await flush();
   const shown = () => hook.result.current.layout.slots.top[0]?.id;
-  const publish = async (next: Release | null) => {
+  const publish = async (...next: Release[]) => {
     all.server.live = next;
     // Not awaited: one test leaves an answer hanging on purpose.
     await act(async () => void all.server.notify());
@@ -65,7 +66,7 @@ test('shows the live layout and keeps it for next time', async () => {
 test('knows which version is on screen, also when it came from the cache', async () => {
   const { hook, publish } = await start(doc('one'));
   expect(hook.result.current.versionId).toBe('version-one');
-  await publish({ versionId: 'bad', layout: { schemaVersion: 99 } });
+  await publish({ versionId: 'bad', trialId: null, layout: { schemaVersion: 99 } });
   expect(hook.result.current.versionId).toBe('version-one');
   const offline = await start(null, JSON.stringify(doc('cached')), true);
   expect(offline.hook.result.current.versionId).toBe('version-cached');
@@ -94,9 +95,31 @@ test.each([
 
 test('a bad publish changes neither the screen nor the cache', async () => {
   const { shown, store, publish } = await start(doc('good'));
-  await publish({ versionId: 'bad', layout: { schemaVersion: 99 } });
+  await publish({ versionId: 'bad', trialId: null, layout: { schemaVersion: 99 } });
   expect(shown()).toBe('good');
   expect(store.value).toBe(JSON.stringify(doc('good')));
+});
+
+test('a phone that cannot read the version on trial gets the one everyone else has', async () => {
+  const { hook, shown, store, publish } = await start(doc('one'));
+  await publish({ versionId: 'trial', trialId: 'trial', layout: { schemaVersion: 99 } }, doc('two'));
+  expect(shown()).toBe('two');
+  expect(hook.result.current.versionId).toBe('version-two');
+  expect(JSON.parse(store.value!)).toEqual(doc('two'));
+});
+
+test('a trial starting is noticed even when this phone keeps the same version', async () => {
+  const { hook, shown, publish } = await start(doc('one'));
+  await publish({ ...doc('one'), trialId: 'version-two' });
+  expect(shown()).toBe('one');
+  expect(hook.result.current.trialId).toBe('version-two');
+});
+
+test('a cache written before trials existed still works', async () => {
+  const { trialId: _, ...old } = doc('cached');
+  const { hook, shown } = await start(null, JSON.stringify(old), true);
+  expect(shown()).toBe('cached');
+  expect(hook.result.current.trialId).toBeNull();
 });
 
 test('a new layout waits until Home is back at the top', async () => {
@@ -119,28 +142,28 @@ test('a rollback cancels a layout that was still waiting', async () => {
 
 test('a slow old answer does not replace a newer one', async () => {
   const { source, shown, publish } = await start(doc('one'));
-  let answerSlowly = (_: Release | null) => {};
-  const slow = new Promise<Release | null>((resolve) => (answerSlowly = resolve));
+  let answerSlowly = (_: Release[]) => {};
+  const slow = new Promise<Release[]>((resolve) => (answerSlowly = resolve));
   const normal = source.fetchLive;
   source.fetchLive = () => slow;
-  await publish(null);
+  await publish();
   source.fetchLive = normal;
   await publish(doc('new'));
-  await act(async () => answerSlowly(doc('old')));
+  await act(async () => answerSlowly([doc('old')]));
   expect(shown()).toBe('new');
 });
 
 test('a good answer is used even when a later request fails', async () => {
   const { server, source, shown, publish } = await start(doc('one'));
-  let answer = (_: Release | null) => {};
+  let answer = (_: Release[]) => {};
   source.fetchLive = () => new Promise((resolve) => (answer = resolve));
-  await publish(null);
+  await publish();
   source.fetchLive = async () => {
     throw new Error('offline');
   };
-  await publish(null);
+  await publish();
   expect(server.stopped).toBe(false);
-  await act(async () => answer(doc('two')));
+  await act(async () => answer([doc('two')]));
   expect(shown()).toBe('two');
 });
 
@@ -179,7 +202,7 @@ test('the cache ends with the newest layout, even when saving is slow', async ()
 test('asks again when the app comes back to the foreground', async () => {
   const listen = jest.spyOn(AppState, 'addEventListener');
   const { server, shown } = await start(doc('one'));
-  server.live = doc('two');
+  server.live = [doc('two')];
   await act(async () => listen.mock.calls.forEach(([, listener]) => listener('active')));
   expect(shown()).toBe('two');
 });

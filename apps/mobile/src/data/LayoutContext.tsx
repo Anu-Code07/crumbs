@@ -18,8 +18,11 @@ type CurrentLayout = {
 const LayoutContext = createContext<CurrentLayout | null>(null);
 
 export function LayoutProvider({ children }: { children: ReactNode }) {
-  const { layout, versionId, setSettled, preview } = useLiveLayout(layoutSource, layoutCache);
-  const track = useTracker(versionId, recordEvent);
+  const { layout, versionId, trialId, setSettled, preview } = useLiveLayout(
+    layoutSource,
+    layoutCache,
+  );
+  const track = useTracker(versionId, trialId, recordEvent);
   const current = useMemo<CurrentLayout>(() => {
     const next = themeNames[(themeNames.indexOf(layout.theme) + 1) % themeNames.length];
     return {

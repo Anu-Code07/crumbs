@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getDeviceId } from './deviceId';
-import { versionFor } from './rollout';
+import { versionsFor } from './rollout';
 import type { LayoutCache, LayoutSource } from './useLiveLayout';
 import type { ShopEvent } from './useTracker';
 
@@ -34,7 +34,7 @@ export async function recordEvent({ versionId, type, blockId }: ShopEvent): Prom
 type VersionRow = { id: string; layout: unknown };
 type ReleaseRow = { rollout_percent: number; version: VersionRow; fallback: VersionRow | null };
 
-const toRelease = ({ id, layout }: VersionRow) => ({ versionId: id, layout });
+const toVersion = ({ id, layout }: VersionRow) => ({ versionId: id, layout });
 
 function createSource(client: SupabaseClient): LayoutSource {
   return {
@@ -49,11 +49,11 @@ function createSource(client: SupabaseClient): LayoutSource {
         .eq('screen', SCREEN)
         .maybeSingle<ReleaseRow>();
       if (error) throw error;
-      if (!data) return null;
-      return versionFor(await deviceId, {
+      if (!data) return [];
+      return versionsFor(await deviceId, {
         percent: data.rollout_percent,
-        version: toRelease(data.version),
-        fallback: data.fallback && toRelease(data.fallback),
+        version: toVersion(data.version),
+        fallback: data.fallback && toVersion(data.fallback),
       });
     },
     onChange: (listener) => {

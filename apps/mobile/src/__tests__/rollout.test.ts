@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDeviceId, newDeviceId } from '../data/deviceId';
-import { bucketOf, versionFor } from '../data/rollout';
+import { bucketOf, versionsFor } from '../data/rollout';
 
 const devices = Array.from({ length: 10_000 }, newDeviceId);
 const release = (percent: number) => ({
@@ -9,7 +9,7 @@ const release = (percent: number) => ({
   fallback: { versionId: 'old', layout: 'old' },
 });
 const onNew = (percent: number) =>
-  devices.filter((id) => versionFor(id, release(percent)).versionId === 'new');
+  devices.filter((id) => versionsFor(id, release(percent))[0]?.versionId === 'new');
 
 test('a phone always gets the same answer', () => {
   // Fixed values: changing the hash would move real phones between versions mid-rollout.
@@ -35,7 +35,23 @@ test('each version picks its own phones, so the same people are not always first
 });
 
 test('without a fallback every phone gets the version', () => {
-  expect(versionFor('any', { ...release(1), fallback: null }).versionId).toBe('new');
+  expect(versionsFor('any', { ...release(1), fallback: null })).toEqual([
+    { versionId: 'new', trialId: null, layout: 'new' },
+  ]);
+});
+
+test('a phone on the new version can still fall back, but the rest never get the new one', () => {
+  const orders = devices.map((id) =>
+    versionsFor(id, release(50))
+      .map(({ versionId }) => versionId)
+      .join(),
+  );
+  expect(new Set(orders)).toEqual(new Set(['new,old', 'old']));
+});
+
+test('both sides of a rollout know which trial they are in', () => {
+  const trials = devices.flatMap((id) => versionsFor(id, release(50)).map((r) => r.trialId));
+  expect(new Set(trials)).toEqual(new Set(['new']));
 });
 
 test('a phone keeps its id between starts', async () => {

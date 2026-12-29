@@ -48,7 +48,7 @@ A block travels from JSON to screen like this:
 | A new layout waits until Home is at the top | Nothing moves under someone's finger | It can arrive a little later |
 | Publishing says which version it expects to replace | Two editors can't overwrite each other unseen | The second one has to look, then publish again |
 | Each phone decides its own side of a rollout, from a hash of its random id and the version | The same phone always gets the same answer, and widening only adds phones | The server can't pick a phone by hand |
-| Events are kept once per phone and version | Results compare phones, not taps, and sending twice is harmless | No tap counts, and events made offline are lost |
+| Events are kept once per phone, version and rollout | Results compare phones, not taps, and sending twice is harmless | No tap counts, and events made offline are lost |
 | Prices come from the app's data, not the layout | A layout can't show a wrong price | A layout can only name products |
 
 Longer notes, with Flutter comparisons: [docs/LEARNING.md](docs/LEARNING.md).

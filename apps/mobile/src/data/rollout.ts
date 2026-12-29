@@ -1,11 +1,25 @@
+type Version = { versionId: string; layout: unknown };
+
 /** One published version, as the phone stores and shows it. */
-export type Release = { versionId: string; layout: unknown };
+export type Release = Version & {
+  /** The version on trial while a rollout runs, on both sides of it. Null when there is none. */
+  trialId: string | null;
+};
 
 /** What is live: one version for a share of phones, and the one before for the rest. */
-export type Rollout = { percent: number; version: Release; fallback: Release | null };
+export type Rollout = { percent: number; version: Version; fallback: Version | null };
 
-export function versionFor(deviceId: string, { percent, version, fallback }: Rollout): Release {
-  return fallback && bucketOf(deviceId, version.versionId) >= percent ? fallback : version;
+/**
+ * The versions this phone may show, best first. A phone on the new version can still use the
+ * fallback, in case its app is too old to read the new one.
+ */
+export function versionsFor(deviceId: string, { percent, version, fallback }: Rollout): Release[] {
+  if (!fallback) return [{ ...version, trialId: null }];
+  const trialId = version.versionId;
+  const everyoneElse = { ...fallback, trialId };
+  return bucketOf(deviceId, version.versionId) < percent
+    ? [{ ...version, trialId }, everyoneElse]
+    : [everyoneElse];
 }
 
 /**

@@ -38,6 +38,7 @@ export function Rollout({
       <p>
         {`Version ${liveNumber} is on ${percent}% of phones. The rest have version ${fallbackNumber}.`}
       </p>
+      <p className="hint">Their results count from the start of this rollout.</p>
       <div className="choices">
         {steps
           .filter((step) => step > percent)

@@ -3,13 +3,20 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 const mockRecord = jest.fn(async (_event: unknown) => {});
+const mockServer = { trialId: null as string | null, notify: () => {} };
 jest.mock('../data/supabase', () => ({
   layoutSource: {
-    fetchLive: async () => ({
-      versionId: 'v1',
-      layout: jest.requireActual('@crumbs/blocks/examples/everyday.json'),
-    }),
-    onChange: () => () => {},
+    fetchLive: async () => [
+      {
+        versionId: 'v1',
+        trialId: mockServer.trialId,
+        layout: jest.requireActual('@crumbs/blocks/examples/everyday.json'),
+      },
+    ],
+    onChange: (listener: () => void) => {
+      mockServer.notify = listener;
+      return () => {};
+    },
   },
   layoutCache: { read: async () => null, write: async () => {} },
   recordEvent: (event: unknown) => mockRecord(event),
@@ -21,7 +28,10 @@ const start = async () => {
   await renderRouter('./app', { initialUrl: '/' });
   await act(async () => {});
 };
-beforeEach(() => mockRecord.mockClear());
+beforeEach(() => {
+  mockRecord.mockClear();
+  mockServer.trialId = null;
+});
 
 test('counts the view, the tap and the bag add for the version on screen, once each', async () => {
   await start();
@@ -32,6 +42,14 @@ test('counts the view, the tap and the bag add for the version on screen, once e
   await fireEvent.press(screen.getByText('Add to bag'));
   await fireEvent.press(screen.getByText('Added'));
   expect(events().slice(2)).toEqual([{ versionId: 'v1', type: 'add_to_bag', blockId: null }]);
+});
+
+test('counts the view again when a trial starts, so both sides are measured from then on', async () => {
+  await start();
+  mockServer.trialId = 'v2';
+  await act(async () => mockServer.notify());
+  const view = { versionId: 'v1', type: 'view', blockId: null };
+  expect(events()).toEqual([view, view]);
 });
 
 test('an event that cannot be sent disturbs nobody, and is tried again next time', async () => {

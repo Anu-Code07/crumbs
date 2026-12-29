@@ -37,7 +37,7 @@ Use `npx expo install` for native packages so versions match the SDK. The develo
 - `layout_versions`: id, screen, number, layout (jsonb), created_by, created_at. Unique on (screen, number).
 - `releases`: screen (primary key), version_id, fallback_version_id, rollout_percent, updated_at
 - `products`: id, name, price_paise, sale_price_paise, art, category
-- `events`: device_id, version_id, type (`view | tap | add_to_bag`), block_id, created_at. One row per phone, version, type and block, because results count phones. Written through `record_event` and read through `version_results`, never directly.
+- `events`: device_id, version_id, type (`view | tap | add_to_bag`), block_id, trial_version_id (the version on trial at the time, or null), created_at. One row per phone, version, type, block and trial, because results count phones. Written through `record_event` and read through `version_results`, never directly.
 
 ## Rules that must hold
 

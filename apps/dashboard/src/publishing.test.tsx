@@ -171,6 +171,7 @@ test('a rollout can be widened until it reaches everyone', async () => {
   const { state } = await startRollout();
   expect(state.rollout).toEqual({ percent: 10, fallbackNumber: 1 });
   expect(screen.getByText('Version 2 is on 10% of phones. The rest have version 1.')).toBeTruthy();
+  expect(screen.getByText('Their results count from the start of this rollout.')).toBeTruthy();
   await userEvent.click(await button('Widen to 50%'));
   expect(await screen.findByText('Live on 50% of phones')).toBeTruthy();
   await userEvent.click(await button('Widen to everyone'));
