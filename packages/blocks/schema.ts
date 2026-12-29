@@ -1,4 +1,4 @@
-import { createParser, type SduiLayout } from '@crumbs/sdui/parser';
+import { createParser, type CrumbsLayout } from '@anuraghq/crumbs/parser';
 import { z } from 'zod';
 
 const route = z.string().regex(/^\/(product|category|sale)\/[a-z0-9-]+$/);
@@ -47,7 +47,7 @@ export const slotNames = ['top', 'bottom'] as const;
 export type Block = z.infer<typeof blockSchema>;
 export type ThemeName = (typeof themeNames)[number];
 export type SlotName = (typeof slotNames)[number];
-export type Layout = SduiLayout<Block, ThemeName, SlotName>;
+export type Layout = CrumbsLayout<Block, ThemeName, SlotName>;
 
 /** The contract shared by the app, the dashboard and the server. No React in this file. */
 export const parseLayout = createParser<Block, ThemeName, SlotName>({

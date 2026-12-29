@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 import { z } from 'zod';
-import { createParser, createSdui } from '..';
+import { createParser, createCrumbs } from '..';
 
 const blockSchema = z.discriminatedUnion('type', [
   z.object({ id: z.string(), type: z.literal('note'), text: z.string() }),
@@ -19,7 +19,7 @@ const parse = createParser({
   blockTypes: ['note', 'stock'],
 });
 
-const { SduiProvider, ServerSlot, pickLayout } = createSdui<Block, 'light', 'top' | 'bottom', Host>(
+const { CrumbsProvider, ServerSlot, pickLayout } = createCrumbs<Block, 'light', 'top' | 'bottom', Host>(
   {
     parse,
     gap: 16,
@@ -42,9 +42,9 @@ const stock = (item: string) => ({ id: item, type: 'stock', item });
 const doc = (slots: Record<string, unknown[]>) => ({ schemaVersion: 1, theme: 'light', slots });
 
 const show = (slots: Record<string, unknown[]>, children: ReactNode, props = {}) => (
-  <SduiProvider layout={parse(doc(slots))!.layout} host={host} {...props}>
+  <CrumbsProvider layout={parse(doc(slots))!.layout} host={host} {...props}>
     {children}
-  </SduiProvider>
+  </CrumbsProvider>
 );
 const texts = () => screen.getAllByText(/./).map((node) => node.props.children);
 
@@ -107,7 +107,7 @@ test('a crash while deciding visibility is contained too', async () => {
 
 test('a slot outside a provider explains itself', async () => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
-  await expect(render(<ServerSlot name="top" />)).rejects.toThrow('SduiProvider');
+  await expect(render(<ServerSlot name="top" />)).rejects.toThrow('CrumbsProvider');
   jest.restoreAllMocks();
 });
 

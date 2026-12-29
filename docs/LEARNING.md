@@ -5,13 +5,13 @@ Written for someone who knows Flutter. Each section says what the pattern is, wh
 ## The path of one layout
 
 ```
-JSON ──> parseLayout ──> Layout ──> SduiProvider ──> ServerSlot ──> BlockBoundary ──> Banner, Grid, ...
+JSON ──> parseLayout ──> Layout ──> CrumbsProvider ──> ServerSlot ──> BlockBoundary ──> Banner, Grid, ...
 (untrusted) (checks once) (trusted)  (shares it)     (picks blocks)  (contains crashes)  (draw)
 ```
 
 ## The SDK and the app
-- **What:** `packages/sdui` is a reusable SDK. `packages/blocks` registers Crumbs' own blocks with it. `apps/mobile` is the app.
-- **Where:** `createSdui({ parse, blocks })` in `packages/blocks/sdui.ts` is the only place they meet.
+- **What:** `packages/crumbs` is a reusable SDK. `packages/blocks` registers Crumbs' own blocks with it. `apps/mobile` is the app.
+- **Where:** `createCrumbs({ parse, blocks })` in `packages/blocks/crumbs.ts` is the only place they meet.
 - **Flutter equivalent:** a pure Dart package with a widget registry, and an app that registers its widgets at start-up.
 - **Trade-off:** a registry is less direct than importing a component. In return the SDK can be tested with made-up blocks and reused in another app.
 
@@ -30,7 +30,7 @@ JSON ──> parseLayout ──> Layout ──> SduiProvider ──> ServerSlot 
 
 ## One trust boundary
 - **What:** server data is checked once, where it enters. After that, types can be trusted.
-- **Where:** `createParser` in `packages/sdui/parser.ts`. It returns the good blocks plus the reason each bad one was skipped.
+- **Where:** `createParser` in `packages/crumbs/parser.ts`. It returns the good blocks plus the reason each bad one was skipped.
 - **Flutter equivalent:** a `fromJson` in the data layer that drops bad items instead of throwing, returning a pure domain entity.
 - **Trade-off:** a mistake in a layout never crashes the app, but it can go unnoticed. So skips are reported and logged.
 
@@ -42,13 +42,13 @@ JSON ──> parseLayout ──> Layout ──> SduiProvider ──> ServerSlot 
 
 ## An error boundary for each block
 - **What:** if a block throws while rendering, only that block disappears.
-- **Where:** `packages/sdui/BlockBoundary.tsx`. React only supports this with a class component.
+- **Where:** `packages/crumbs/BlockBoundary.tsx`. React only supports this with a class component.
 - **Flutter equivalent:** `ErrorWidget.builder`, but for one part of the tree.
 - **Trade-off:** it catches rendering errors only. Errors in taps, timers and promises need their own handling.
 
 ## An exhaustive registry
 - **What:** adding a block type to the schema fails the type check until a component is registered for it. A mistyped slot name fails too.
-- **Where:** `BlockDefinitions` in `packages/sdui/createSdui.tsx`, a type with one required entry per block type.
+- **Where:** `BlockDefinitions` in `packages/crumbs/createCrumbs.tsx`, a type with one required entry per block type.
 - **Flutter equivalent:** `switch` over a Dart 3 sealed class.
 - **Trade-off:** the SDK needs one type cast inside, so that every app using it needs none.
 

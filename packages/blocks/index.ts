@@ -11,4 +11,4 @@ export { ProductGrid } from './blocks/ProductGrid';
 export { HomeHeader } from './HomeHeader';
 export { HomeView } from './HomeView';
 export { Icon, type IconName } from './Icon';
-export * from './sdui';
+export * from './crumbs';

@@ -1,4 +1,4 @@
-import { createSdui } from '@crumbs/sdui';
+import { createCrumbs } from '@anuraghq/crumbs';
 import { Banner } from './blocks/Banner';
 import { Carousel } from './blocks/Carousel';
 import { Countdown } from './blocks/Countdown';
@@ -10,7 +10,7 @@ import { parseLayout, type Block, type SlotName, type ThemeName } from './schema
 import { layout } from './theme';
 
 /** Crumbs' blocks, registered with the SDK. A type in schema.ts without an entry here won't compile. */
-export const { SduiProvider, ServerSlot, pickLayout } = createSdui<
+export const { CrumbsProvider, ServerSlot, pickLayout } = createCrumbs<
   Block,
   ThemeName,
   SlotName,

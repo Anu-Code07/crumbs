@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import type { BlockHost } from './host';
 import type { Layout } from './schema';
-import { SduiProvider, ServerSlot } from './sdui';
+import { CrumbsProvider, ServerSlot } from './crumbs';
 import { layout as spacing } from './theme';
 import { ThemeProvider, useTheme } from './ThemeContext';
 
@@ -24,9 +24,9 @@ const THEME_FADE_MS = 400;
 export function HomeView({ layout, host, onBlockError, ...rest }: Props) {
   return (
     <ThemeProvider name={layout.theme}>
-      <SduiProvider layout={layout} host={host} {...(onBlockError && { onBlockError })}>
+      <CrumbsProvider layout={layout} host={host} {...(onBlockError && { onBlockError })}>
         <HomeScroll {...rest} />
-      </SduiProvider>
+      </CrumbsProvider>
     </ThemeProvider>
   );
 }

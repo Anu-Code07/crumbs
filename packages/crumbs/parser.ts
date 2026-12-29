@@ -3,7 +3,7 @@ import { z } from 'zod';
 export type BaseBlock = { id: string; type: string };
 
 /** A whole screen: published, rolled back and themed as one. */
-export type SduiLayout<B extends BaseBlock, Theme extends string, Slot extends string> = {
+export type CrumbsLayout<B extends BaseBlock, Theme extends string, Slot extends string> = {
   theme: Theme;
   slots: Record<Slot, B[]>;
 };
@@ -13,7 +13,7 @@ export type SkipReason = 'unknown-slot' | 'unknown-type' | 'invalid' | 'duplicat
 export type Skipped = { slot: string; index?: number; id?: string; reason: SkipReason };
 
 export type ParseResult<B extends BaseBlock, Theme extends string, Slot extends string> = {
-  layout: SduiLayout<B, Theme, Slot>;
+  layout: CrumbsLayout<B, Theme, Slot>;
   skipped: Skipped[];
 };
 

@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ComponentType, type ReactNode 
 import { View } from 'react-native';
 import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { BlockBoundary } from './BlockBoundary';
-import type { BaseBlock, Parser, ParseResult, SduiLayout } from './parser';
+import type { BaseBlock, Parser, ParseResult, CrumbsLayout } from './parser';
 
 export type BlockDefinition<B extends BaseBlock, Host> = {
   Component: ComponentType<{ block: B; host: Host }>;
@@ -27,12 +27,12 @@ const glide = LinearTransition.duration(MOVE_MS).reduceMotion(ReduceMotion.Syste
 const appear = FadeIn.duration(MOVE_MS).reduceMotion(ReduceMotion.System);
 
 /** Ties a parser to the components that draw its blocks. Call it once per app. */
-export function createSdui<B extends BaseBlock, Theme extends string, Slot extends string, Host>({
+export function createCrumbs<B extends BaseBlock, Theme extends string, Slot extends string, Host>({
   parse,
   blocks,
   gap,
 }: Config<B, Theme, Slot, Host>) {
-  type Layout = SduiLayout<B, Theme, Slot>;
+  type Layout = CrumbsLayout<B, Theme, Slot>;
   type OnBlockError = (blockId: string, error: Error) => void;
   type Value = { layout: Layout; host: Host; onBlockError: OnBlockError | undefined };
 
@@ -60,7 +60,7 @@ export function createSdui<B extends BaseBlock, Theme extends string, Slot exten
     children: ReactNode;
   };
 
-  function SduiProvider({ layout, host, onBlockError, children }: ProviderProps) {
+  function CrumbsProvider({ layout, host, onBlockError, children }: ProviderProps) {
     const value = useMemo(() => ({ layout, host, onBlockError }), [layout, host, onBlockError]);
     return <Context.Provider value={value}>{children}</Context.Provider>;
   }
@@ -71,7 +71,7 @@ export function createSdui<B extends BaseBlock, Theme extends string, Slot exten
    */
   function ServerSlot({ name, fallback = null }: { name: Slot; fallback?: ReactNode }) {
     const value = useContext(Context);
-    if (!value) throw new Error('ServerSlot needs an SduiProvider above it');
+    if (!value) throw new Error('ServerSlot needs an CrumbsProvider above it');
     const { layout, host, onBlockError } = value;
 
     if (!layout.slots[name].some((block) => mayShow(block, host))) return fallback;
@@ -109,5 +109,5 @@ export function createSdui<B extends BaseBlock, Theme extends string, Slot exten
     return null;
   }
 
-  return { SduiProvider, ServerSlot, pickLayout };
+  return { CrumbsProvider, ServerSlot, pickLayout };
 }
