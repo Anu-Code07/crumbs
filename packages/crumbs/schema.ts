@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-type Fields = z.ZodRawShape;
+/** Fields the SDK adds itself, so a schema can't use these names. */
+const reserved = ['id', 'type', 'children'] as const;
+type Fields = z.ZodRawShape & { [name in (typeof reserved)[number]]?: never };
 type BlockFields = Record<string, Fields>;
 
 /** Every block by its type. A container also has children, which can be any block. */
@@ -28,10 +30,11 @@ export type SkipReason = 'unknown-slot' | 'unknown-type' | 'invalid' | 'duplicat
  */
 export type Skipped = { slot: string; path: number[]; id?: string; reason: SkipReason };
 
-type ParseResult<B, Theme extends string, Slot extends string> = {
-  layout: Layout<B, Theme, Slot>;
-  skipped: Skipped[];
-};
+export type RefusalReason = 'not-a-layout' | 'newer-version' | 'too-damaged' | 'empty';
+
+export type ParseResult<L> =
+  | { ok: true; layout: L; skipped: Skipped[] }
+  | { ok: false; reason: RefusalReason; skipped: Skipped[] };
 
 /** What the server may send. Holds no React, so a server or dashboard can use it too. */
 export type Schema<
@@ -45,10 +48,10 @@ export type Schema<
   /** Checks one block, for example while someone edits it. */
   block: z.ZodType<Blocks[keyof Blocks]>;
   /**
-   * Turns untrusted data into a layout the app can trust. Returns null when the data isn't a
-   * layout, is for a newer app, or is too damaged; fall back to an older layout then.
+   * Turns untrusted data into a layout the app can trust. Never throws. When it refuses,
+   * the reason says why; fall back to an older layout then.
    */
-  parse(input: unknown): ParseResult<Blocks[keyof Blocks], Theme, Slot> | null;
+  parse(input: unknown): ParseResult<Layout<Blocks[keyof Blocks], Theme, Slot>>;
 };
 
 // "any" lets these helpers accept every schema. What they return is exact.
@@ -68,8 +71,8 @@ export type SlotOf<S extends AnySchema> = S['slots'][number];
 /** The layout that schema.parse returns. */
 export type LayoutOf<S extends AnySchema> = Layout<BlockOf<S>, ThemeOf<S>, SlotOf<S>>;
 
-/** Far deeper than any real design, and shallow enough to never exhaust the stack. */
-const MAX_DEPTH = 10;
+/** How many blocks deep a layout may nest: far past any real design, and safe for the stack. */
+export const MAX_DEPTH = 10;
 
 /**
  * Describes a server-driven screen. Every block gets an "id" and a "type" by itself;
@@ -100,16 +103,20 @@ export function defineSchema<
 
   const clash = Object.keys(containers).find((type) => Object.hasOwn(leaves, type));
   if (clash) throw new Error(`"${clash}" is both a block and a container`);
+  for (const [type, fields] of [...Object.entries(leaves), ...Object.entries(containers)]) {
+    const taken = reserved.find((name) => Object.hasOwn(fields, name));
+    if (taken) throw new Error(`"${type}" can't have a field called "${taken}"; Crumbs adds it`);
+  }
 
   /** "children" decides whether checking a container also checks what is inside it. */
   const blockWith = (children: z.ZodType) => {
-    const variant = (type: string, fields: Fields, extra: Fields = {}) => {
-      const base = { id: z.string().min(1), type: z.literal(type) };
-      return z.object({ ...base, ...fields, ...base, ...extra });
-    };
+    const variant = (type: string, fields: z.ZodRawShape) =>
+      z.object({ id: z.string().min(1), type: z.literal(type), ...fields });
     const [first, ...rest] = [
       ...Object.entries(leaves).map(([type, fields]) => variant(type, fields)),
-      ...Object.entries(containers).map(([type, fields]) => variant(type, fields, { children })),
+      ...Object.entries(containers).map(([type, fields]) =>
+        variant(type, { ...(fields as z.ZodRawShape), children }),
+      ),
     ];
     if (!first) throw new Error('defineSchema needs at least one block');
     return z.discriminatedUnion('type', [first, ...rest]);
@@ -117,7 +124,20 @@ export function defineSchema<
   // The parser walks into children itself, so one bad child doesn't take its container down.
   const shallow = blockWith(z.array(z.unknown()));
   // Zod can't follow a union built from a list, so the exact type is restored here.
-  const block = blockWith(z.lazy(() => z.array(block))) as unknown as z.ZodType<Block>;
+  const strict = blockWith(z.lazy(() => z.array(strict)));
+  const block = z
+    .unknown()
+    .refine((input) => !isTooDeep(input), `Blocks can nest ${MAX_DEPTH} deep at most`)
+    .pipe(strict) as unknown as z.ZodType<Block>;
+
+  /** A schema's own checks may throw on data they didn't expect. That is a broken block, not a crash. */
+  const checkBlock = (raw: unknown) => {
+    try {
+      return shallow.safeParse(raw).data;
+    } catch {
+      return undefined;
+    }
+  };
 
   const envelope = z.object({
     schemaVersion: z.number().int().min(1).max(version),
@@ -137,9 +157,11 @@ export function defineSchema<
     return typeof id === 'string' ? { id, reason } : { reason };
   };
 
-  const parse = (input: unknown): ParseResult<Block, Theme, Slot> | null => {
+  const parse = (input: unknown): ParseResult<Layout<Block, Theme, Slot>> => {
+    // Checked first, because a newer format may not look like a layout to this app at all.
+    if (versionOf(input) > version) return { ok: false, reason: 'newer-version', skipped: [] };
     const outer = envelope.safeParse(input);
-    if (!outer.success) return null;
+    if (!outer.success) return { ok: false, reason: 'not-a-layout', skipped: [] };
 
     const skipped: Skipped[] = [];
     const seen = new Set<string>();
@@ -151,22 +173,20 @@ export function defineSchema<
           skipped.push({ slot, path, reason: 'too-deep' });
           return [];
         }
-        const parsed = shallow.safeParse(raw);
-        if (!parsed.success) {
+        const parsed = checkBlock(raw);
+        if (!parsed) {
           skipped.push({ slot, path, ...describeSkip(raw) });
           return [];
         }
-        const { id, type } = parsed.data;
+        const { id, type } = parsed;
         if (seen.has(id)) {
           skipped.push({ slot, path, id, reason: 'duplicate-id' });
           return [];
         }
         seen.add(id);
-        if (!Object.hasOwn(containers, type)) return [parsed.data as Block];
-        const { children } = parsed.data as unknown as { children: unknown[] };
-        return [
-          { ...parsed.data, children: parseBlocks(children, slot, path) } as unknown as Block,
-        ];
+        if (!Object.hasOwn(containers, type)) return [parsed as unknown as Block];
+        const { children } = parsed as unknown as { children: unknown[] };
+        return [{ ...parsed, children: parseBlocks(children, slot, path) } as unknown as Block];
       });
 
     const parseSlot = (slot: Slot): Block[] => {
@@ -184,20 +204,40 @@ export function defineSchema<
     for (const slot of Object.keys(outer.data.slots)) {
       if (!knownSlots.has(slot)) skipped.push({ slot, path: [], reason: 'unknown-slot' });
     }
-    if (!isUsable(seen.size, skipped)) return null;
+    const reason = whyUnusable(seen.size, skipped);
+    if (reason) return { ok: false, reason, skipped };
 
     const theme = themes.find((name) => name === outer.data.theme) ?? themes[0];
-    return { layout: { theme, slots: filled }, skipped };
+    return { ok: true, layout: { theme, slots: filled }, skipped };
   };
 
   return { version, themes, slots, block, parse };
+}
+
+const versionOf = (input: unknown): number => {
+  const found = (input as { schemaVersion?: unknown } | null)?.schemaVersion;
+  return typeof found === 'number' ? found : 0;
+};
+
+/** Walks level by level instead of recursing, so it can't run out of stack itself. */
+function isTooDeep(input: unknown): boolean {
+  let level = [input];
+  for (let depth = 0; level.length > 0; depth += 1) {
+    if (depth === MAX_DEPTH) return true;
+    level = level.flatMap((block) => {
+      const children = (block as { children?: unknown } | null)?.children;
+      return Array.isArray(children) ? children : [];
+    });
+  }
+  return false;
 }
 
 /**
  * Broken blocks mean someone published a mistake, so past half we prefer an older layout.
  * Unknown types and slots only mean this app is old, so they don't count as damage.
  */
-function isUsable(good: number, skipped: Skipped[]): boolean {
+function whyUnusable(good: number, skipped: Skipped[]): RefusalReason | null {
   const broken = skipped.filter((skip) => skip.reason === 'invalid').length;
-  return good > 0 && broken <= good;
+  if (broken > good) return 'too-damaged';
+  return good === 0 ? 'empty' : null;
 }

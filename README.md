@@ -46,6 +46,7 @@ A block travels from JSON to screen like this:
 | Named choices, never raw styles | Always on brand, readable in every theme | Less freedom for editors |
 | Realtime says *that* something changed, not *what* | One fetch path for start, wake and change | One extra request |
 | A new layout waits until Home is at the top | Nothing moves under someone's finger | It can arrive a little later |
+| Publishing says which version it expects to replace | Two editors can't overwrite each other unseen | The second one has to look, then publish again |
 | Prices come from the app's data, not the layout | A layout can't show a wrong price | A layout can only name products |
 
 Longer notes, with Flutter comparisons: [docs/LEARNING.md](docs/LEARNING.md).

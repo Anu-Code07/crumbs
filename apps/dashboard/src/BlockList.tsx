@@ -1,3 +1,4 @@
+import { MAX_DEPTH } from '@anuraghq/crumbs/schema';
 import {
   slotNames,
   type Block,
@@ -62,6 +63,7 @@ export function BlockList({ layout, dispatch, onAdd }: Props) {
                   key={block.id}
                   {...shared}
                   block={block}
+                  depth={1}
                   isFirst={block === all[0]}
                   isLast={block === all.at(-1)}
                   isOnly={all.length === 1}
@@ -92,6 +94,8 @@ export function BlockList({ layout, dispatch, onAdd }: Props) {
 
 type RowProps = {
   block: Block;
+  /** 1 for a slot's own blocks. */
+  depth: number;
   every: Block[];
   openIds: ReadonlySet<string>;
   onToggle(id: string): void;
@@ -105,7 +109,7 @@ type RowProps = {
   drag?: HTMLAttributes<HTMLDivElement> & { 'data-dragging': true | undefined };
 };
 
-function BlockRow({ block, zone, drag, isFirst, isLast, isOnly, ...shared }: RowProps) {
+function BlockRow({ block, depth, zone, drag, isFirst, isLast, isOnly, ...shared }: RowProps) {
   const { every, openIds, onToggle, onAdd, dispatch } = shared;
   const name = nameOf(block, every);
   const open = openIds.has(block.id);
@@ -157,24 +161,28 @@ function BlockRow({ block, zone, drag, isFirst, isLast, isOnly, ...shared }: Row
                 key={child.id}
                 {...shared}
                 block={child}
+                depth={depth + 1}
                 isFirst={index === 0}
                 isLast={index === block.children.length - 1}
                 isOnly={false}
               />
             ))}
           </ul>
-          <div className="choices">
-            {pieceTypes.map((type) => (
-              <button
-                key={type}
-                className="pill"
-                aria-label={`Add ${catalog[type].name} to ${name}`}
-                onClick={() => onAdd(type, block.id)}
-              >
-                + {catalog[type].name}
-              </button>
-            ))}
-          </div>
+          {/* Any deeper and phones would drop the new piece. */}
+          {depth < MAX_DEPTH && (
+            <div className="choices">
+              {pieceTypes.map((type) => (
+                <button
+                  key={type}
+                  className="pill"
+                  aria-label={`Add ${catalog[type].name} to ${name}`}
+                  onClick={() => onAdd(type, block.id)}
+                >
+                  + {catalog[type].name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </li>

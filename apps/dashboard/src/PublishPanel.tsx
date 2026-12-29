@@ -1,10 +1,12 @@
-import { parseLayout } from '@crumbs/blocks/schema';
+import { parseLayout, type Layout } from '@crumbs/blocks/schema';
 import type { FormEvent } from 'react';
 import { everyBlock } from './draft';
 import type { Version } from './server';
 import type { Publishing } from './usePublishing';
 
-export function PublishPanel({ publishing }: { publishing: Publishing }) {
+type Props = { publishing: Publishing; onEdit(layout: Layout): void };
+
+export function PublishPanel({ publishing, onEdit }: Props) {
   const { signedIn, error } = publishing;
   return (
     <>
@@ -13,7 +15,11 @@ export function PublishPanel({ publishing }: { publishing: Publishing }) {
           {error}
         </p>
       )}
-      {signedIn ? <Versions publishing={publishing} /> : <SignIn publishing={publishing} />}
+      {signedIn ? (
+        <Versions publishing={publishing} onEdit={onEdit} />
+      ) : (
+        <SignIn publishing={publishing} />
+      )}
     </>
   );
 }
@@ -50,33 +56,46 @@ function SignIn({ publishing }: { publishing: Publishing }) {
   );
 }
 
-function Versions({ publishing }: { publishing: Publishing }) {
+function Versions({ publishing, onEdit }: Props) {
   const { published, busy, rollBack, signOut } = publishing;
   return (
     <section aria-label="Versions">
       <h2>Versions</h2>
       {published?.versions.length === 0 && <p className="hint">Nothing published yet.</p>}
       <ul className="versions">
-        {published?.versions.map((version) => (
-          <li key={version.number}>
-            <div>
-              <strong>Version {version.number}</strong>
-              <span className="hint">{describe(version)}</span>
-            </div>
-            {version.number === published.liveNumber ? (
-              <span className="live">Live</span>
-            ) : (
-              <button
-                className="link"
-                aria-label={`Roll back to version ${version.number}`}
-                disabled={busy}
-                onClick={() => rollBack(version.number)}
-              >
-                Roll back
-              </button>
-            )}
-          </li>
-        ))}
+        {published?.versions.map((version) => {
+          const { number } = version;
+          const parsed = parseLayout(version.layout);
+          return (
+            <li key={number}>
+              <div>
+                <strong>Version {number}</strong>
+                <span className="hint">{describe(version)}</span>
+              </div>
+              {parsed.ok && (
+                <button
+                  className="link"
+                  aria-label={`Edit version ${number}`}
+                  onClick={() => onEdit(parsed.layout)}
+                >
+                  Edit
+                </button>
+              )}
+              {number === published.liveNumber ? (
+                <span className="live">Live</span>
+              ) : (
+                <button
+                  className="link"
+                  aria-label={`Roll back to version ${number}`}
+                  disabled={busy}
+                  onClick={() => rollBack(number)}
+                >
+                  Roll back
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
       <button className="link" disabled={busy} onClick={signOut}>
         Sign out
@@ -90,8 +109,8 @@ function describe({ layout, createdAt }: Version): string {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
-  const parsed = parseLayout(layout)?.layout;
-  if (!parsed) return `Can’t be read by this dashboard, ${when}`;
-  const count = everyBlock(parsed).length;
+  const parsed = parseLayout(layout);
+  if (!parsed.ok) return `Can’t be read by this dashboard, ${when}`;
+  const count = everyBlock(parsed.layout).length;
   return `${count} ${count === 1 ? 'block' : 'blocks'}, ${when}`;
 }

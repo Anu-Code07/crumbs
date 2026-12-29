@@ -30,8 +30,12 @@ export function usePublishing(server: Server | null) {
   const change = (work: (server: Server) => Promise<void>) => {
     if (!server) return;
     void run(async () => {
-      await work(server);
-      setPublished(await server.load());
+      try {
+        await work(server);
+      } finally {
+        // Also after a refusal: the reason may be a version we haven't seen yet.
+        setPublished(await server.load());
+      }
     });
   };
 
@@ -43,7 +47,7 @@ export function usePublishing(server: Server | null) {
     signIn: (email: string, password: string) =>
       server && void run(() => server.signIn(email, password)),
     signOut: () => server && void run(() => server.signOut()),
-    publish: (layout: Layout) => change((s) => s.publish(layout)),
+    publish: (layout: Layout) => change((s) => s.publish(layout, published?.liveNumber ?? null)),
     rollBack: (number: number) => change((s) => s.rollBack(number)),
   };
 }

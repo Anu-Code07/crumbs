@@ -21,7 +21,9 @@ type Candidate = { raw: string; layout: Layout };
 
 /** Null when this app can't use it. The JSON text is kept to tell whether two layouts are the same. */
 function check(json: unknown): Candidate | null {
-  const result = pickLayout([json], host);
+  const result = pickLayout([json], host, ({ reason, skipped }) =>
+    console.warn(`Layout refused: ${reason}`, skipped),
+  );
   if (!result) return null;
   if (result.skipped.length > 0) console.warn('Skipped blocks', result.skipped);
   return { raw: JSON.stringify(json), layout: result.layout };
@@ -34,6 +36,9 @@ function parseJson(raw: string): unknown {
     return null;
   }
 }
+
+const FIRST_RETRY_MS = 2_000;
+const LAST_RETRY_MS = 60_000;
 
 /** Shows the best layout available now, and follows the live one from then on. */
 export function useLiveLayout(source: LayoutSource | null, cache: LayoutCache) {
@@ -68,31 +73,42 @@ export function useLiveLayout(source: LayoutSource | null, cache: LayoutCache) {
 
   useEffect(() => {
     let stopped = false;
-    let latest = 0;
-    let hasLive = false;
+    let started = 0;
+    let newest = 0;
+    let failures = 0;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let saving = Promise.resolve();
 
     const refresh = async () => {
       if (!source) return;
-      const turn = ++latest;
+      clearTimeout(retry);
+      const turn = ++started;
       try {
         const json = await source.fetchLive();
-        // A newer request has started since, so this answer may be out of date.
-        if (stopped || turn !== latest || json === null) return;
-        const next = check(json);
-        if (!next) return console.warn('The live layout is not usable; keeping the current one');
-        hasLive = true;
+        // Answers can arrive out of order. Only a newer answer makes this one out of date;
+        // a newer request that failed doesn't.
+        if (stopped || turn < newest) return;
+        newest = turn;
+        failures = 0;
+        const next = json === null ? null : check(json);
+        if (!next) return;
         offer(next);
-        await cache.write(next.raw);
+        // One save at a time, so the newest layout is always the last one written.
+        saving = saving
+          .then(() => cache.write(next.raw))
+          .catch((error: unknown) => console.warn('Could not cache the layout', error));
       } catch (error) {
-        // Usually no connection. Reconnecting or reopening the app tries again.
         console.warn('Could not refresh the layout', error);
+        if (stopped || turn < started) return;
+        retry = setTimeout(refresh, Math.min(FIRST_RETRY_MS * 2 ** failures, LAST_RETRY_MS));
+        failures += 1;
       }
     };
 
     const showCached = async () => {
       const raw = await cache.read().catch(() => null);
       const cached = raw === null ? null : check(parseJson(raw));
-      if (cached && !stopped && !hasLive) offer(cached);
+      if (cached && !stopped && shown.current === null && waiting.current === null) offer(cached);
     };
 
     void showCached();
@@ -104,6 +120,7 @@ export function useLiveLayout(source: LayoutSource | null, cache: LayoutCache) {
     });
     return () => {
       stopped = true;
+      clearTimeout(retry);
       stopListening?.();
       appState.remove();
     };

@@ -1,3 +1,4 @@
+import { MAX_DEPTH } from '@anuraghq/crumbs/schema';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -58,6 +59,23 @@ test('a new UI can be built from pieces', async () => {
   expect(preview().getByRole('heading', { name: 'Midnight box' })).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Remove Heading' }));
   expect(preview().queryByText('Midnight box')).toBeNull();
+});
+
+test('groups stop offering pieces at the depth phones can show', async () => {
+  const deep = (level: number): object =>
+    level === MAX_DEPTH
+      ? { id: 'last', type: 'group', direction: 'column', background: 'none', children: [] }
+      : { ...deep(MAX_DEPTH), id: `g${level}`, children: [deep(level + 1)] };
+  const slots = { top: [deep(1), { id: 'h', type: 'heading', text: 'Hi' }] };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 1, theme: 'everyday', slots }));
+  render(<App server={null} />);
+  for (let i = 1; i <= MAX_DEPTH; i += 1) {
+    await userEvent.click(screen.getByRole('button', { name: `Edit Group ${i}` }));
+  }
+  expect(
+    screen.getByRole('button', { name: `Add Heading to Group ${MAX_DEPTH - 1}` }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: `Add Heading to Group ${MAX_DEPTH}` })).toBeNull();
 });
 
 test('switching theme keeps the blocks', async () => {

@@ -5,7 +5,7 @@ import { parseLayout, type Layout, type ThemeName } from '@crumbs/blocks/schema'
 
 function load(name: ThemeName, json: unknown): Layout {
   const result = parseLayout(json);
-  if (!result) throw new Error(`Example layout "${name}" is not usable`);
+  if (!result.ok) throw new Error(`Example layout "${name}" is not usable`);
   return result.layout;
 }
 

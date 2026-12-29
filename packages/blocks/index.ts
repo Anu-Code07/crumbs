@@ -12,3 +12,4 @@ export { HomeHeader } from './HomeHeader';
 export { HomeView } from './HomeView';
 export { Icon, type IconName } from './Icon';
 export * from './crumbs';
+export type { BlockFailure } from '@anuraghq/crumbs';

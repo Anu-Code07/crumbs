@@ -57,3 +57,18 @@ test('mistakes are caught where they are made', () => {
   // @ts-expect-error there is no such slot
   expect(<ServerSlot name="tpo" />).toBeTruthy();
 });
+
+test('an app whose blocks need nothing does not pass a host', () => {
+  const { CrumbsProvider, pickLayout } = createCrumbs(schema).components({
+    note: () => null,
+    price: () => null,
+  });
+  const picked = pickLayout([
+    { schemaVersion: 1, theme: 'light', slots: { top: [{ id: 'a', type: 'note', text: 'Hi' }] } },
+  ]);
+  expect(picked && <CrumbsProvider layout={picked.layout}>{null}</CrumbsProvider>).toBeTruthy();
+  expect(() =>
+    // @ts-expect-error "id" is added by the SDK
+    defineSchema({ version: 1, themes: ['a'], slots: ['b'], blocks: { x: { id: z.number() } } }),
+  ).toThrow('id');
+});

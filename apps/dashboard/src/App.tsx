@@ -1,7 +1,7 @@
 import { bundledProducts, pickLayout } from '@crumbs/blocks';
-import { themeNames, type BlockType, type ThemeName } from '@crumbs/blocks/schema';
+import { parseLayout, themeNames, type BlockType, type ThemeName } from '@crumbs/blocks/schema';
 import { themes } from '@crumbs/blocks/theme';
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { catalog, newBlock, screenTypes } from './blockCatalog';
 import { BlockList } from './BlockList';
 import { everyBlock, reduce, start } from './draft';
@@ -23,17 +23,30 @@ const nothing = { products, onNavigate: () => {}, onCopyCode: async () => false 
 
 export function App({ server }: { server: Server | null }) {
   const publishing = usePublishing(server);
-  const [history, dispatch] = useReducer(reduce, null, () =>
-    start(loadDraft() ?? examples.everyday),
-  );
+  const [draft] = useState(loadDraft);
+  const [history, dispatch] = useReducer(reduce, draft ?? examples.everyday, start);
   const [saved, setSaved] = useState(true);
   const layout = history.present;
 
-  useEffect(() => setSaved(saveDraft(layout)), [layout]);
+  // Until the first edit there is no draft, only a starting point, so nothing is saved.
+  const edited = useRef(draft !== null);
+  if (history.past.length > 0) edited.current = true;
+  useEffect(() => {
+    if (edited.current) setSaved(saveDraft(layout));
+  }, [layout]);
 
   const { published, signedIn, busy } = publishing;
   const live = published?.versions.find(({ number }) => number === published.liveNumber);
   const isLive = live !== undefined && sameLayout(live.layout, toDocument(layout));
+  // The first time we learn what is live, start from it, unless there is work in progress.
+  const checkedLive = useRef(false);
+  useEffect(() => {
+    if (!published || checkedLive.current) return;
+    checkedLive.current = true;
+    const parsed = live && parseLayout(live.layout);
+    if (parsed?.ok && !edited.current) dispatch({ type: 'open', layout: parsed.layout });
+  }, [published, live]);
+
   // The app would refuse a layout that shows nothing, for example one empty group.
   const showsNothing = pickLayout([toDocument(layout)], nothing) === null;
 
@@ -51,7 +64,9 @@ export function App({ server }: { server: Server | null }) {
           {!saved
             ? 'This browser won’t save the draft'
             : !published
-              ? 'Draft saved in this browser'
+              ? edited.current
+                ? 'Draft saved in this browser'
+                : 'Editing a sample'
               : isLive
                 ? 'Live on phones'
                 : live
@@ -127,7 +142,12 @@ export function App({ server }: { server: Server | null }) {
               ))}
             </div>
           </section>
-          {server && <PublishPanel publishing={publishing} />}
+          {server && (
+            <PublishPanel
+              publishing={publishing}
+              onEdit={(layout) => dispatch({ type: 'replace', layout })}
+            />
+          )}
         </div>
       </main>
     </>

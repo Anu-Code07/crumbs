@@ -17,6 +17,8 @@ export type Action =
   | { type: 'drop'; id: string; slot: SlotName; before: string | null }
   | { type: 'theme'; theme: ThemeName }
   | { type: 'replace'; layout: Layout }
+  /** Starts over from a layout nobody here has edited, so there is nothing to undo. */
+  | { type: 'open'; layout: Layout }
   | { type: 'undo' };
 
 export type History = {
@@ -46,6 +48,7 @@ export function reduce(history: History, action: Action): History {
     const previous = past.at(-1);
     return previous ? { past: past.slice(0, -1), present: previous, editing: null } : history;
   }
+  if (action.type === 'open') return start(action.layout);
   const next = change(present, action);
   if (next === present) return history;
 
@@ -59,7 +62,7 @@ export function reduce(history: History, action: Action): History {
 }
 
 /** Returns the same object when nothing changed. */
-function change(layout: Layout, action: Exclude<Action, { type: 'undo' }>): Layout {
+function change(layout: Layout, action: Exclude<Action, { type: 'undo' | 'open' }>): Layout {
   switch (action.type) {
     case 'add': {
       const { block, parent } = action;

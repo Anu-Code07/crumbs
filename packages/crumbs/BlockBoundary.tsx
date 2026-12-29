@@ -1,9 +1,10 @@
 import { Component, type ReactNode } from 'react';
 
 type Props = {
-  block: { id: string };
+  /** What the children were drawn from. When any of it changes, a failed block gets a fresh try. */
+  drawnFrom: readonly unknown[];
   children: ReactNode;
-  onError?: ((blockId: string, error: Error) => void) | undefined;
+  onError(error: Error): void;
 };
 
 /** Hides one failing block so the rest of the screen survives. Only a class can catch render errors. */
@@ -15,12 +16,12 @@ export class BlockBoundary extends Component<Props, { failed: boolean }> {
   }
 
   componentDidCatch(error: Error) {
-    this.props.onError?.(this.props.block.id, error);
+    this.props.onError(error);
   }
 
-  componentDidUpdate(previous: Props) {
-    // Every parse makes new block objects, so a new layout gets a fresh try.
-    if (this.state.failed && previous.block !== this.props.block) this.setState({ failed: false });
+  componentDidUpdate({ drawnFrom }: Props) {
+    const changed = drawnFrom.some((value, index) => value !== this.props.drawnFrom[index]);
+    if (this.state.failed && changed) this.setState({ failed: false });
   }
 
   render() {

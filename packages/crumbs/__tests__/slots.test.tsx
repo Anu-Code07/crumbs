@@ -34,8 +34,13 @@ const note = (id: string, text: string) => ({ id, type: 'note', text });
 const stock = (item: string) => ({ id: item, type: 'stock', item });
 const doc = (slots: Record<string, unknown[]>) => ({ schemaVersion: 1, theme: 'light', slots });
 
+const layoutOf = (slots: Record<string, unknown[]>) => {
+  const result = parse(doc(slots));
+  if (!result.ok) throw new Error(result.reason);
+  return result.layout;
+};
 const show = (slots: Record<string, unknown[]>, children: ReactNode, props = {}) => (
-  <CrumbsProvider layout={parse(doc(slots))!.layout} host={host} {...props}>
+  <CrumbsProvider layout={layoutOf(slots)} host={host} {...props}>
     {children}
   </CrumbsProvider>
 );
@@ -80,7 +85,11 @@ describe('when a block throws', () => {
     );
     await render(show(slots, ui, { host: { ...host, broken: true }, onBlockError }));
     expect(texts()).toEqual(['still here', 'my React code']);
-    expect(onBlockError).toHaveBeenCalledWith('cups', expect.objectContaining({ message: 'boom' }));
+    expect(onBlockError).toHaveBeenCalledWith({
+      blockId: 'cups',
+      blockType: 'stock',
+      error: expect.objectContaining({ message: 'boom' }),
+    });
     await screen.rerender(show(slots, ui));
     expect(texts()).toEqual(['cups: 3', 'still here', 'my React code']);
   });
@@ -94,7 +103,41 @@ test('a crash while deciding visibility is contained too', async () => {
   const slots = { top: [stock('cups'), note('a', 'still here')] };
   await render(show(slots, <ServerSlot name="top" />, { host: badHost, onBlockError }));
   expect(texts()).toEqual(['still here']);
-  expect(onBlockError).toHaveBeenCalledWith('cups', expect.any(TypeError));
+  expect(onBlockError).toHaveBeenCalledWith({
+    blockId: 'cups',
+    blockType: 'stock',
+    error: expect.any(TypeError),
+  });
+  jest.restoreAllMocks();
+});
+
+test('a block that crashed for lack of data comes back when the data does', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const layout = layoutOf({ top: [stock('cups'), note('a', 'hi')] });
+  const ui = (current: Host) => (
+    <CrumbsProvider layout={layout} host={current}>
+      <ServerSlot name="top" />
+    </CrumbsProvider>
+  );
+  await render(ui({ ...host, broken: true }));
+  expect(texts()).toEqual(['hi']);
+  await screen.rerender(ui(host));
+  expect(texts()).toEqual(['cups: 3', 'hi']);
+  jest.restoreAllMocks();
+});
+
+test('a slot shows its fallback when everything in it crashed, then tries again', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const layout = layoutOf({ top: [stock('cups')] });
+  const ui = (current: Host) => (
+    <CrumbsProvider layout={layout} host={current}>
+      <ServerSlot name="top" fallback={<Text>built-in</Text>} />
+    </CrumbsProvider>
+  );
+  await render(ui({ ...host, broken: true }));
+  expect(texts()).toEqual(['built-in']);
+  await screen.rerender(ui(host));
+  expect(texts()).toEqual(['cups: 3']);
   jest.restoreAllMocks();
 });
 
@@ -128,7 +171,11 @@ describe('a UI the server put together', () => {
       show(slots, <ServerSlot name="top" />, { host: { ...host, broken: true }, onBlockError }),
     );
     expect(texts()).toEqual(['still here']);
-    expect(onBlockError).toHaveBeenCalledWith('cups', expect.any(Error));
+    expect(onBlockError).toHaveBeenCalledWith({
+      blockId: 'cups',
+      blockType: 'stock',
+      error: expect.any(Error),
+    });
     jest.restoreAllMocks();
   });
 });
@@ -158,5 +205,16 @@ describe('pickLayout', () => {
 
   test('returns null when nothing works', () => {
     expect(pickLayout([null, doc({})], host)).toBeNull();
+  });
+
+  test('says which one it took, and why it refused the others', () => {
+    const refused = jest.fn();
+    const newer = { ...good, schemaVersion: 2 };
+    const picked = pickLayout([newer, doc({ top: [stock('plates')] }), good], host, refused);
+    expect(picked?.index).toBe(2);
+    expect(refused.mock.calls).toEqual([
+      [{ index: 0, reason: 'newer-version', skipped: [] }],
+      [{ index: 1, reason: 'nothing-visible', skipped: [] }],
+    ]);
   });
 });

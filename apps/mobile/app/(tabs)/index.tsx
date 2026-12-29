@@ -1,4 +1,4 @@
-import { HomeHeader, HomeView } from '@crumbs/blocks';
+import { HomeHeader, HomeView, type BlockFailure } from '@crumbs/blocks';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,8 +7,8 @@ import { BagStrip } from '../../src/bag/BagStrip';
 import { host } from '../../src/data/host';
 import { useCurrentLayout } from '../../src/data/LayoutContext';
 
-const logBlockError = (blockId: string, error: Error) =>
-  console.warn(`Block "${blockId}" failed to render`, error);
+const logBlockError = ({ blockId, blockType, error }: BlockFailure) =>
+  console.warn(`Block "${blockId}" (${blockType}) failed to render`, error);
 
 export default function HomeScreen() {
   const { layout, setSettled, showNext } = useCurrentLayout();

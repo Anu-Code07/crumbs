@@ -12,7 +12,8 @@ export type Server = {
   signOut(): Promise<void>;
   /** Newest first. */
   load(): Promise<Published>;
-  publish(layout: Layout): Promise<void>;
+  /** Refused when the live version isn't the one you expect, so nobody's work is overwritten unseen. */
+  publish(layout: Layout, expectedLive: number | null): Promise<void>;
   rollBack(number: number): Promise<void>;
 };
 
@@ -65,13 +66,21 @@ function createServer(url: string, key: string): Server {
         liveNumber: release.data?.version.number ?? null,
       };
     },
-    publish: async (layout) =>
-      check(await client.rpc('publish_layout', { p_screen: SCREEN, p_layout: toDocument(layout) })),
+    publish: async (layout, expectedLive) =>
+      check(
+        await client.rpc('publish_layout', {
+          p_screen: SCREEN,
+          p_layout: toDocument(layout),
+          p_expected_live: expectedLive,
+        }),
+      ),
     rollBack: async (number) =>
       check(await client.rpc('roll_back', { p_screen: SCREEN, p_number: number })),
   };
 }
 
 /** Postgres reorders JSON keys, so compare what the app would read, not the raw text. */
-export const sameLayout = (a: unknown, b: unknown): boolean =>
-  JSON.stringify(parseLayout(a)?.layout) === JSON.stringify(parseLayout(b)?.layout);
+export function sameLayout(a: unknown, b: unknown): boolean {
+  const [first, second] = [parseLayout(a), parseLayout(b)];
+  return first.ok && second.ok && JSON.stringify(first.layout) === JSON.stringify(second.layout);
+}

@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { App } from './App';
 import type { Server, Version } from './server';
-import { toDocument } from './storage';
+import { examples } from './examples';
+import { STORAGE_KEY, toDocument } from './storage';
 
 function fakeServer({ signedIn = true } = {}) {
   const state = { versions: [] as Version[], live: 0, fail: '' };
@@ -24,8 +25,9 @@ function fakeServer({ signedIn = true } = {}) {
     },
     signOut: async () => tell(false),
     load: async () => ({ versions: [...state.versions], liveNumber: state.live || null }),
-    publish: async (layout: Layout) => {
+    publish: async (layout: Layout, expected) => {
       check();
+      if (expected !== (state.live || null)) throw new Error('Someone else published');
       const number = state.versions.length + 1;
       // Postgres stores jsonb with its own key order, so send one back.
       const { slots, theme, schemaVersion } = toDocument(layout);
@@ -94,4 +96,36 @@ test('signing in is required before publishing', async () => {
   await userEvent.type(screen.getByLabelText('Password'), 'right');
   await userEvent.click(await button('Sign in'));
   expect(await button('Publish')).toBeTruthy();
+});
+
+test('a new browser starts from what is live, not from the sample', async () => {
+  const { server } = fakeServer();
+  await server.publish(examples.diwali, null);
+  render(<App server={server} />);
+  expect(await screen.findByText('Live on phones')).toBeTruthy();
+  expect((await button('Diwali')).getAttribute('aria-pressed')).toBe('true');
+  // Nothing was edited, so nothing is kept that could go stale.
+  expect(localStorage.length).toBe(0);
+});
+
+test('a draft in progress is kept, and any version can be opened instead', async () => {
+  const { server } = fakeServer();
+  await server.publish(examples.diwali, null);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(toDocument(examples.christmas)));
+  render(<App server={server} />);
+  expect(await screen.findByText('Unpublished changes')).toBeTruthy();
+  await userEvent.click(await button('Edit version 1'));
+  expect(await screen.findByText('Live on phones')).toBeTruthy();
+});
+
+test('publishing over a version you have not seen is refused', async () => {
+  const { server, state } = fakeServer();
+  render(<App server={server} />);
+  await button('Publish');
+  await server.publish(examples.christmas, null);
+  await userEvent.click(await button('Publish'));
+  expect((await screen.findByRole('alert')).textContent).toContain('Someone else published');
+  expect(state.live).toBe(1);
+  // It shows the version that got in the way, so it can be opened or replaced on purpose.
+  expect(await button('Edit version 1')).toBeTruthy();
 });

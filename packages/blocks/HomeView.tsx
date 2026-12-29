@@ -1,3 +1,4 @@
+import type { BlockFailure } from '@anuraghq/crumbs';
 import { useRef, type ReactNode } from 'react';
 import { StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
@@ -17,7 +18,7 @@ type Props = {
   topInset?: number;
   /** Reports when the user scrolls away from the top, and when they return. */
   onAtTopChange?: (atTop: boolean) => void;
-  onBlockError?: (blockId: string, error: Error) => void;
+  onBlockError?: (failure: BlockFailure) => void;
 };
 
 const THEME_FADE_MS = 400;

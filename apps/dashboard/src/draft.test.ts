@@ -118,7 +118,8 @@ test.each(blockTypes)(
     const usedIds = everyBlock(once.present).map((block) => block.id);
     const { slots } = reduce(once, { type: 'add', block: newBlock(type, usedIds, now) }).present;
     const result = parseLayout({ schemaVersion: 1, theme: 'everyday', slots });
-    expect(result?.skipped).toEqual([]);
-    expect(result?.layout.slots.bottom).toHaveLength(3);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.skipped).toEqual([]);
+    expect(result.layout.slots.bottom).toHaveLength(3);
   },
 );

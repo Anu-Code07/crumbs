@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anuraghq/crumbs": "*",
     "@crumbs/blocks": "*",
     "@expo-google-fonts/rethink-sans": "^0.4.2",
     "@supabase/supabase-js": "^2.121.0",

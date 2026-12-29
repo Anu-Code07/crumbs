@@ -288,6 +288,7 @@ form .field {
 }
 .versions div {
   display: grid;
+  flex: 1;
 }
 .live {
   padding: 6px 14px;

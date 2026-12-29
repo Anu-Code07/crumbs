@@ -120,20 +120,30 @@ export function Home({ live, cached, bundled }: Record<'live' | 'cached' | 'bund
 | A block that crashes while drawing | Only that block disappears, and `onBlockError` tells you |
 | More broken blocks than good ones | The layout is refused, and `pickLayout` tries the next one |
 | A layout for a newer app | Refused, and `pickLayout` tries the next one |
-| Nothing to show in a slot | The slot shows its `fallback` |
+| Nothing to show in a slot, or everything in it crashed | The slot shows its `fallback` |
 
 ## API
 
 | | |
 |---|---|
-| `defineSchema({ version, themes, slots, blocks, containers })` | Returns `parse(json)` and `block`, a Zod schema for checking one block in an editor. Import it from `@anuraghq/crumbs/schema` to use it on a server: it has no React in it. |
+| `defineSchema({ version, themes, slots, blocks, containers })` | Returns `block`, a Zod schema for checking one block in an editor, and `parse(json)`, which gives `{ ok: true, layout, skipped }` or `{ ok: false, reason, skipped }`. Import it from `@anuraghq/crumbs/schema` to use it on a server: it has no React in it. |
 | `createCrumbs(schema, { gap }).components<Host>({ ... })` | Returns `CrumbsProvider`, `ServerSlot` and `pickLayout`. |
 | `{ component, isVisible }` | Use in place of a component when a block may have nothing to draw. |
-| `pickLayout(candidates, host)` | The first usable layout as `{ layout, skipped }`, or `null`. |
-| `host` | Whatever your blocks need from the app: data, navigation, callbacks. |
+| `pickLayout(candidates, host, onRefused?)` | The first usable layout as `{ layout, skipped, index }`, or `null`. `onRefused` hears why each earlier one was passed over. |
+| `host` | Whatever your blocks need from the app: data, navigation, callbacks. Leave it out if they need nothing. |
+| `onBlockError` | A `CrumbsProvider` prop, called with `{ blockId, blockType, error }`. |
+| `MAX_DEPTH` | How deep blocks may nest: 10. |
 | `BlockOf<typeof schema, 'title'>`, `LayoutOf<typeof schema>` | The types, when you need to name them. |
 
 Raise `version` only when older apps would misread a new layout. Adding a block type is safe: older apps skip it.
+
+## Good to know
+
+- **Keep `layout` and `host` stable.** Use `useMemo` or state, not a new object on every render. A new one redraws every block and retries the ones that crashed.
+- **Fetching and caching are yours.** Plan for retries, answers that arrive out of order, and starting offline.
+- **Slots draw every block.** That suits a home screen, not an endless feed.
+- **Avoid Zod transforms if you save parsed layouts.** The saved result has to pass the same schema again.
+- `id`, `type` and `children` are reserved field names.
 
 New blocks fade in and moved ones glide, unless Reduce Motion is on.
 

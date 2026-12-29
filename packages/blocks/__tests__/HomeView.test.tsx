@@ -22,7 +22,9 @@ test.each([
   ['diwali', diwali],
   ['christmas', christmas],
 ])("shows every %s block, with the app's own content between the slots", async (_name, json) => {
-  const { layout } = parseLayout(json)!;
+  const result = parseLayout(json);
+  if (!result.ok) throw new Error(result.reason);
+  const { layout } = result;
   await render(<HomeView layout={layout} host={host} middle={<Text testID="mine">Mine</Text>} />);
   const ids = (blocks: { id: string }[]) => blocks.map((b) => `block-${b.id}`);
   expect(shownIds()).toEqual([...ids(json.slots.top), 'mine', ...ids(json.slots.bottom)]);

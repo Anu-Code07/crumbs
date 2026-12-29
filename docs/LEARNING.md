@@ -33,7 +33,7 @@ JSON ──> schema.parse ──> Layout ──> CrumbsProvider ──> ServerSl
 - **Where:** `apps/mobile/src/data/useLiveLayout.ts`. It knows a `LayoutSource`, not Supabase.
 - **Flutter equivalent:** a repository interface with a `Stream`, injected into a Cubit.
 - **Trade-off:** Realtime only says that something changed, so there is one extra request. In return, starting, waking and changing all use the same path.
-- **The bug to know about:** answers can arrive out of order. Each request gets a number, and an answer that isn't from the latest one is dropped.
+- **The bug to know about:** answers can arrive out of order. Each request gets a number, and an answer is dropped only when a newer one has already arrived. Dropping it as soon as a newer request *starts* loses good data if that newer request then fails.
 
 ## Server-driven UI
 - **What:** the server sends which blocks to show and in what order. The app already contains the code for every block.

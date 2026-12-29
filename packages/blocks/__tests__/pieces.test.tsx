@@ -14,8 +14,9 @@ const host = {
 
 const show = (...top: unknown[]) => {
   const result = parseLayout({ schemaVersion: 1, theme: 'everyday', slots: { top } });
-  expect(result?.skipped).toEqual([]);
-  return render(<HomeView layout={result!.layout} host={host} />);
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.skipped).toEqual([]);
+  return render(<HomeView layout={result.layout} host={host} />);
 };
 const group = (id: string, background: string, ...children: unknown[]) => ({
   id,

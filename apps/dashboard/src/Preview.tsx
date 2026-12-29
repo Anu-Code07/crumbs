@@ -27,7 +27,9 @@ export function Preview({ layout }: { layout: Layout }) {
           host={host}
           topInset={44}
           header={<HomeHeader bagCount={0} />}
-          onBlockError={(id, error) => setNote(`Block "${id}" failed: ${error.message}`)}
+          onBlockError={({ blockId, error }) =>
+            setNote(`Block "${blockId}" failed: ${error.message}`)
+          }
         />
       </div>
       <p role="status">{note}</p>

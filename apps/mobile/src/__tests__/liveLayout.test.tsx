@@ -115,6 +115,52 @@ test('a slow old answer does not replace a newer one', async () => {
   expect(shown()).toBe('new');
 });
 
+test('a good answer is used even when a later request fails', async () => {
+  const { server, source, shown, publish } = await start(doc('one'));
+  let answer = (_: unknown) => {};
+  source.fetchLive = () => new Promise((resolve) => (answer = resolve));
+  await publish(null);
+  source.fetchLive = async () => {
+    throw new Error('offline');
+  };
+  await publish(null);
+  expect(server.stopped).toBe(false);
+  await act(async () => answer(doc('two')));
+  expect(shown()).toBe('two');
+});
+
+test('tries again by itself after a failure', async () => {
+  jest.useFakeTimers();
+  const { server, shown } = await start(doc('live'), undefined, true);
+  server.offline = false;
+  await act(async () => jest.advanceTimersByTime(2_500));
+  expect(shown()).toBe('live');
+  jest.useRealTimers();
+});
+
+test('the cache ends with the newest layout, even when saving is slow', async () => {
+  const { store, cache, publish } = await start(doc('zero'));
+  const finish: (() => void)[] = [];
+  cache.write = (raw) =>
+    new Promise((resolve) =>
+      finish.push(() => {
+        store.value = raw;
+        resolve();
+      }),
+    );
+  await publish(doc('one'));
+  await publish(doc('two'));
+  // Whatever has started by now finishes in the wrong order.
+  for (let i = 0; i < 2; i += 1)
+    await act(async () =>
+      finish
+        .splice(0)
+        .reverse()
+        .forEach((f) => f()),
+    );
+  expect(JSON.parse(store.value!)).toEqual(doc('two'));
+});
+
 test('asks again when the app comes back to the foreground', async () => {
   const listen = jest.spyOn(AppState, 'addEventListener');
   const { server, shown } = await start(doc('one'));

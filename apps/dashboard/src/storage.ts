@@ -9,8 +9,8 @@ export const toDocument = (layout: Layout) => ({ schemaVersion: SCHEMA_VERSION, 
 export function loadDraft(): Layout | null {
   try {
     const result = parseLayout(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
-    if (result?.skipped.length) console.warn('Dropped from the saved draft', result.skipped);
-    return result?.layout ?? null;
+    if (result.skipped.length > 0) console.warn('Dropped from the saved draft', result.skipped);
+    return result.ok ? result.layout : null;
   } catch {
     return null;
   }
