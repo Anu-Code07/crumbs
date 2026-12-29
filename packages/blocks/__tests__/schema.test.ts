@@ -62,7 +62,7 @@ describe('parseLayout', () => {
     expect(result?.layout.theme).toBe('everyday');
   });
 
-  test.each(['https://evil.example', '/admin', 'javascript:alert(1)'])(
+  test.each(['https://evil.example', '/admin', 'javascript:alert(1)', '/sale', '/product/'])(
     'rejects a link outside the allowlist: %s',
     (href) => {
       const result = parseLayout(layoutOf(bannerTo(href), text('ok')));

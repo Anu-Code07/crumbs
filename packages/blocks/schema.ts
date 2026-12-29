@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const route = z.string().regex(/^\/(product|category|sale)(\/[a-z0-9-]+)?$/);
+const route = z.string().regex(/^\/(product|category|sale)\/[a-z0-9-]+$/);
 const base = { id: z.string().min(1) };
 
 export const blockSchema = z.discriminatedUnion('type', [

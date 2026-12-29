@@ -1,0 +1,29 @@
+import { LayoutRenderer, type BlockHost } from '@crumbs/blocks';
+import * as Clipboard from 'expo-clipboard';
+import { Header } from '../../src/components/Header';
+import { productsById } from '../../src/data/bundled';
+import { useCurrentLayout } from '../../src/data/LayoutContext';
+import { openLink } from '../../src/navigation';
+
+const host: BlockHost = {
+  products: productsById,
+  onNavigate: openLink,
+  onCopyCode: (code) => {
+    Clipboard.setStringAsync(code).catch((error) => console.warn('Copy failed', error));
+  },
+};
+
+const logBlockError = (blockId: string, error: Error) =>
+  console.warn(`Block "${blockId}" failed to render`, error);
+
+export default function HomeScreen() {
+  const { layout, showNext } = useCurrentLayout();
+  return (
+    <LayoutRenderer
+      layout={layout}
+      host={host}
+      header={<Header onTitleLongPress={showNext} />}
+      onBlockError={logBlockError}
+    />
+  );
+}
