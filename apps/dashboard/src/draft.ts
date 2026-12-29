@@ -7,7 +7,8 @@ import {
 } from '@crumbs/blocks/schema';
 
 export type Action =
-  | { type: 'add'; block: Block }
+  /** Goes to the end of a group, or of the last slot when no parent is given. */
+  | { type: 'add'; block: Block; parent?: string }
   | { type: 'edit'; block: Block }
   | { type: 'remove'; id: string }
   /** The arrow buttons. The slots act as one list, so a block can cross from one to the next. */
@@ -29,8 +30,15 @@ const UNDO_LIMIT = 100;
 
 export const start = (layout: Layout): History => ({ past: [], present: layout, editing: null });
 
-export const allBlocks = (layout: Layout): Block[] =>
+/** The slots' own blocks, in screen order. */
+export const topBlocks = (layout: Layout): Block[] =>
   slotNames.flatMap((slot) => layout.slots[slot]);
+
+const withChildren = (block: Block): Block[] =>
+  block.type === 'group' ? [block, ...block.children.flatMap(withChildren)] : [block];
+
+/** Every block, including those inside groups. */
+export const everyBlock = (layout: Layout): Block[] => topBlocks(layout).flatMap(withChildren);
 
 export function reduce(history: History, action: Action): History {
   const { past, present } = history;
@@ -53,15 +61,26 @@ export function reduce(history: History, action: Action): History {
 /** Returns the same object when nothing changed. */
 function change(layout: Layout, action: Exclude<Action, { type: 'undo' }>): Layout {
   switch (action.type) {
-    case 'add':
-      return withSlot(layout, 'bottom', [...layout.slots.bottom, action.block]);
+    case 'add': {
+      const { block, parent } = action;
+      if (!parent) return withSlot(layout, 'bottom', [...layout.slots.bottom, block]);
+      return mapLists(layout, (blocks) =>
+        blocks.map((group) =>
+          group.id === parent && group.type === 'group'
+            ? { ...group, children: [...group.children, block] }
+            : group,
+        ),
+      );
+    }
     case 'edit':
-      return mapSlots(layout, (blocks) =>
+      return mapLists(layout, (blocks) =>
         blocks.map((block) => (block.id === action.block.id ? action.block : block)),
       );
     case 'remove':
       // The app refuses an empty layout, so the draft can't become one.
-      return allBlocks(layout).length > 1 ? without(layout, action.id) : layout;
+      return topBlocks(layout).length === 1 && topBlocks(layout)[0]?.id === action.id
+        ? layout
+        : without(layout, action.id);
     case 'nudge':
       return nudge(layout, action.id, action.by);
     case 'drop':
@@ -78,7 +97,7 @@ function change(layout: Layout, action: Exclude<Action, { type: 'undo' }>): Layo
 function nudge(layout: Layout, id: string, by: -1 | 1): Layout {
   const slotIndex = slotNames.findIndex((name) => layout.slots[name].some((b) => b.id === id));
   const slot = slotNames[slotIndex];
-  if (!slot) return layout;
+  if (!slot) return nudgeInGroup(layout, id, by);
   const blocks = layout.slots[slot];
   const index = blocks.findIndex((b) => b.id === id);
 
@@ -91,8 +110,24 @@ function nudge(layout: Layout, id: string, by: -1 | 1): Layout {
   return place(layout, id, nextSlot, by === 1 ? (layout.slots[nextSlot][0]?.id ?? null) : null);
 }
 
+/** Inside a group, a piece stays in its group. */
+function nudgeInGroup(layout: Layout, id: string, by: -1 | 1): Layout {
+  const indexIn = (blocks: Block[]) => blocks.findIndex((block) => block.id === id);
+  const siblings = everyBlock(layout).flatMap((block) =>
+    block.type === 'group' && indexIn(block.children) !== -1 ? [block.children] : [],
+  )[0];
+  if (!siblings?.[indexIn(siblings) + by]) return layout;
+  return mapLists(layout, (blocks) => {
+    const from = indexIn(blocks);
+    const block = blocks[from];
+    const neighbour = blocks[from + by];
+    if (!block || !neighbour) return blocks;
+    return blocks.with(from, neighbour).with(from + by, block);
+  });
+}
+
 function place(layout: Layout, id: string, slot: SlotName, before: string | null): Layout {
-  const block = allBlocks(layout).find((b) => b.id === id);
+  const block = topBlocks(layout).find((b) => b.id === id);
   if (!block) return layout;
   const rest = without(layout, id);
   const target = rest.slots[slot];
@@ -102,14 +137,18 @@ function place(layout: Layout, id: string, slot: SlotName, before: string | null
 }
 
 const without = (layout: Layout, id: string) =>
-  mapSlots(layout, (blocks) => blocks.filter((block) => block.id !== id));
+  mapLists(layout, (blocks) => blocks.filter((block) => block.id !== id));
 
 const withSlot = (layout: Layout, slot: SlotName, blocks: Block[]): Layout => ({
   ...layout,
   slots: { ...layout.slots, [slot]: blocks },
 });
 
-const mapSlots = (layout: Layout, change: (blocks: Block[]) => Block[]): Layout => ({
-  ...layout,
-  slots: { top: change(layout.slots.top), bottom: change(layout.slots.bottom) },
-});
+/** Applies a change to every list of blocks: each slot, and each group's children. */
+function mapLists(layout: Layout, change: (blocks: Block[]) => Block[]): Layout {
+  const deep = (blocks: Block[]): Block[] =>
+    change(blocks).map((block) =>
+      block.type === 'group' ? { ...block, children: deep(block.children) } : block,
+    );
+  return { ...layout, slots: { top: deep(layout.slots.top), bottom: deep(layout.slots.bottom) } };
+}

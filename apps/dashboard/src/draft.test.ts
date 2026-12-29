@@ -1,7 +1,7 @@
 import type { Block, Layout } from '@crumbs/blocks/schema';
-import { expect, test } from 'vitest';
-import { newBlock } from './blockCatalog';
-import { reduce, start, type Action, type History } from './draft';
+import { describe, expect, test } from 'vitest';
+import { blockTypes, newBlock } from './blockCatalog';
+import { everyBlock, reduce, start, type Action, type History } from './draft';
 import { parseLayout } from '@crumbs/blocks/schema';
 
 const text = (id: string, body = id): Block => ({ id, type: 'text', body });
@@ -72,17 +72,51 @@ test('a change that does nothing adds no undo step', () => {
   expect(history.past).toEqual([]);
 });
 
-test.each(['banner', 'carousel', 'grid', 'coupon', 'countdown', 'text'] as const)(
+describe('inside groups', () => {
+  const group = (id: string, ...children: Block[]): Block => ({
+    id,
+    type: 'group',
+    direction: 'column',
+    background: 'card',
+    children,
+  });
+  const from: Layout = {
+    theme: 'everyday',
+    slots: { top: [group('g', text('a'), group('h', text('b'), text('c')))], bottom: [] },
+  };
+  const shape = (blocks: Block[]): string =>
+    blocks.map((b) => (b.type === 'group' ? `${b.id}(${shape(b.children)})` : b.id)).join('');
+  const after = (...actions: Action[]) => shape(run(from, ...actions).present.slots.top);
+
+  test('edits reach any depth', () => {
+    const history = run(from, { type: 'edit', block: text('c', 'new') });
+    expect(JSON.stringify(history.present.slots.top)).toContain('"new"');
+  });
+
+  test('adding puts a piece in the group asked for', () => {
+    expect(after({ type: 'add', block: text('d'), parent: 'h' })).toBe('g(ah(bcd))');
+  });
+
+  test('removing works at any depth, even when only one block is left outside', () => {
+    expect(after({ type: 'remove', id: 'b' })).toBe('g(ah(c))');
+    expect(after({ type: 'remove', id: 'g' })).toBe('g(ah(bc))');
+  });
+
+  test('arrows move a piece within its own group and stop at the ends', () => {
+    expect(after(nudge('c', -1))).toBe('g(ah(cb))');
+    expect(after(nudge('h', -1))).toBe('g(h(bc)a)');
+    expect(after(nudge('c', 1))).toBe('g(ah(bc))');
+    expect(run(from, nudge('c', 1)).past).toEqual([]);
+  });
+});
+
+test.each(blockTypes)(
   'a new %s is valid straight away and gets an id nothing else uses',
   (type) => {
     const now = new Date('2026-12-29T10:00:00Z');
-    const first = newBlock(type, [], now);
-    const second = newBlock(type, [first.id], now);
-    const { slots } = run(
-      layout([], ['a']),
-      { type: 'add', block: first },
-      { type: 'add', block: second },
-    ).present;
+    const once = run(layout([], ['a']), { type: 'add', block: newBlock(type, [], now) });
+    const usedIds = everyBlock(once.present).map((block) => block.id);
+    const { slots } = reduce(once, { type: 'add', block: newBlock(type, usedIds, now) }).present;
     const result = parseLayout({ schemaVersion: 1, theme: 'everyday', slots });
     expect(result?.skipped).toEqual([]);
     expect(result?.layout.slots.bottom).toHaveLength(3);

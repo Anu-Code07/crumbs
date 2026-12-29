@@ -1,12 +1,13 @@
-import { bundledProducts } from '@crumbs/blocks/products';
-import type { Block } from '@crumbs/blocks/schema';
+import { artNames, bundledProducts } from '@crumbs/blocks/products';
+import type { Block, BlockType } from '@crumbs/blocks/schema';
 
 export type Option = { value: string; label: string };
 export type Field = { path: string; label: string } & (
   { kind: 'text' | 'code' | 'date' } | { kind: 'select' | 'checks'; options: Option[] }
 );
 
-const titleCase = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+const titleCase = (words: string) =>
+  words.charAt(0).toUpperCase() + words.slice(1).replace(/-/g, ' ');
 const options = (...values: string[]): Option[] =>
   values.map((value) => ({ value, label: titleCase(value) }));
 
@@ -21,7 +22,7 @@ const links: Option[] = [
 ];
 
 /** One entry per block type: leaving one out fails the type check. */
-export const catalog: Record<Block['type'], { name: string; fields: Field[] }> = {
+export const catalog: Record<BlockType, { name: string; fields: Field[] }> = {
   banner: {
     name: 'Banner',
     fields: [
@@ -74,14 +75,89 @@ export const catalog: Record<Block['type'], { name: string; fields: Field[] }> =
     ],
   },
   text: { name: 'Text', fields: [{ path: 'body', label: 'Text', kind: 'text' }] },
+  group: {
+    name: 'Group',
+    fields: [
+      {
+        path: 'direction',
+        label: 'Arrange',
+        kind: 'select',
+        options: [
+          { value: 'column', label: 'Top to bottom' },
+          { value: 'row', label: 'Side by side' },
+        ],
+      },
+      {
+        path: 'background',
+        label: 'Background',
+        kind: 'select',
+        options: [
+          { value: 'none', label: 'None' },
+          { value: 'card', label: 'Card' },
+          { value: 'accent', label: 'Accent' },
+          { value: 'hero', label: 'Bold' },
+        ],
+      },
+    ],
+  },
+  heading: { name: 'Heading', fields: [{ path: 'text', label: 'Heading', kind: 'text' }] },
+  paragraph: { name: 'Paragraph', fields: [{ path: 'text', label: 'Paragraph', kind: 'text' }] },
+  picture: {
+    name: 'Picture',
+    fields: [
+      { path: 'art', label: 'Picture', kind: 'select', options: options(...artNames) },
+      {
+        path: 'size',
+        label: 'Size',
+        kind: 'select',
+        options: [
+          { value: 's', label: 'Small' },
+          { value: 'm', label: 'Medium' },
+          { value: 'l', label: 'Large' },
+        ],
+      },
+    ],
+  },
+  button: {
+    name: 'Button',
+    fields: [
+      { path: 'label', label: 'Label', kind: 'text' },
+      { path: 'href', label: 'Opens', kind: 'select', options: links },
+    ],
+  },
+  product: {
+    name: 'Product',
+    fields: [
+      {
+        path: 'productId',
+        label: 'Product',
+        kind: 'select',
+        options: bundledProducts.map(({ id, name }) => ({ value: id, label: name })),
+      },
+    ],
+  },
 };
 
-export const blockTypes = Object.keys(catalog) as Block['type'][];
+/** What a group is made of. Offered inside groups, where they make sense. */
+export const pieceTypes = [
+  'heading',
+  'paragraph',
+  'picture',
+  'button',
+  'product',
+  'group',
+] as const satisfies BlockType[];
+
+export const blockTypes = Object.keys(catalog) as BlockType[];
+/** Offered for the screen itself: everything except loose pieces. */
+export const screenTypes = blockTypes.filter(
+  (type) => type === 'group' || !(pieceTypes as readonly BlockType[]).includes(type),
+);
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A new block is valid from the start, so it shows up in the preview straight away. */
-export function newBlock(type: Block['type'], usedIds: string[], now: Date): Block {
+export function newBlock(type: BlockType, usedIds: string[], now: Date): Block {
   let n = 1;
   while (usedIds.includes(`${type}-${n}`)) n += 1;
   const id = `${type}-${n}`;
@@ -109,5 +185,24 @@ export function newBlock(type: Block['type'], usedIds: string[], now: Date): Blo
       };
     case 'text':
       return { id, type, body: 'Baked this morning, at your door by evening.' };
+    case 'group':
+      // Starts with something inside, because an empty group shows nothing.
+      return {
+        id,
+        type,
+        direction: 'column',
+        background: 'card',
+        children: [newBlock('heading', usedIds, now)],
+      };
+    case 'heading':
+      return { id, type, text: 'Your new idea' };
+    case 'paragraph':
+      return { id, type, text: 'Say a little more about it here.' };
+    case 'picture':
+      return { id, type, art: 'doughnut', size: 'm' };
+    case 'button':
+      return { id, type, label: 'Take a look', href: '/category/doughnuts' };
+    case 'product':
+      return { id, type, productId: 'strawberry-ring' };
   }
 }

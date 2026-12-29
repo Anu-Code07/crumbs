@@ -1,9 +1,9 @@
-import { themeNames, type ThemeName } from '@crumbs/blocks/schema';
+import { themeNames, type BlockType, type ThemeName } from '@crumbs/blocks/schema';
 import { themes } from '@crumbs/blocks/theme';
 import { useEffect, useReducer, useState } from 'react';
-import { blockTypes, catalog, newBlock } from './blockCatalog';
+import { catalog, newBlock, screenTypes } from './blockCatalog';
 import { BlockList } from './BlockList';
-import { allBlocks, reduce, start } from './draft';
+import { everyBlock, reduce, start } from './draft';
 import { examples } from './examples';
 import { Preview } from './Preview';
 import { loadDraft, saveDraft } from './storage';
@@ -14,7 +14,7 @@ const themeLabels: Record<ThemeName, string> = {
   christmas: 'Christmas',
 };
 
-export function App() {
+export function App(_props: { server: null }) {
   const [history, dispatch] = useReducer(reduce, null, () =>
     start(loadDraft() ?? examples.everyday),
   );
@@ -23,9 +23,10 @@ export function App() {
 
   useEffect(() => setSaved(saveDraft(layout)), [layout]);
 
-  const add = (type: (typeof blockTypes)[number]) => {
-    const usedIds = allBlocks(layout).map((block) => block.id);
-    dispatch({ type: 'add', block: newBlock(type, usedIds, new Date()) });
+  const add = (type: BlockType, parent?: string) => {
+    const usedIds = everyBlock(layout).map((block) => block.id);
+    const block = newBlock(type, usedIds, new Date());
+    dispatch(parent ? { type: 'add', block, parent } : { type: 'add', block });
   };
 
   return (
@@ -45,11 +46,11 @@ export function App() {
       </header>
       <main>
         <div className="blocks">
-          <BlockList layout={layout} dispatch={dispatch} />
+          <BlockList layout={layout} dispatch={dispatch} onAdd={add} />
           <section aria-label="Add a block">
             <h2>Add a block</h2>
             <div className="choices">
-              {blockTypes.map((type) => (
+              {screenTypes.map((type) => (
                 <button
                   key={type}
                   className="pill"
