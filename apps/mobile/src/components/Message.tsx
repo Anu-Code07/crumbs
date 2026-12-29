@@ -8,7 +8,11 @@ export function Message({ title, body, action }: Props) {
   const theme = useTheme();
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg }]}>
-      <Text accessibilityRole="header" style={[type.title, styles.centred, { color: theme.ink }]}>
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={1.8}
+        style={[type.title, styles.centred, { color: theme.ink }]}
+      >
         {title}
       </Text>
       {body && <Text style={[type.body, styles.centred, { color: theme.muted }]}>{body}</Text>}
@@ -26,7 +30,13 @@ export function Message({ title, body, action }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: layout.screenPadding },
+  screen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    padding: layout.screenPadding,
+  },
   centred: { textAlign: 'center' },
   button: {
     minHeight: 48,

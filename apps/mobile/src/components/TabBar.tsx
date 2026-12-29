@@ -23,7 +23,11 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
         const selected = state.index === index;
         const color = selected ? onAccent : '#FFFFFF';
         const press = () => {
-          const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          const event = emitter.emit({
+            type: 'tabPress',
+            target: route.key,
+            canPreventDefault: true,
+          });
           if (!selected && !event.defaultPrevented) navigateToTab(route.key);
         };
         return (

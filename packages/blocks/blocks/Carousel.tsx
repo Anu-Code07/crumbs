@@ -21,7 +21,7 @@ export function Carousel({ block, host }: BlockProps<'carousel'>) {
       style={[styles.card, scrolls ? styles.fixed : styles.shared, { backgroundColor: theme.card }]}
     >
       <CategoryIcon name={name} />
-      <Text maxFontSizeMultiplier={1.6} style={[styles.label, { color: theme.ink }]}>
+      <Text maxFontSizeMultiplier={1.3} style={[styles.label, { color: theme.ink }]}>
         {labels[name]}
       </Text>
     </Pressable>

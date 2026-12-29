@@ -1,16 +1,14 @@
 import { fonts, layout, onAccent, useTheme } from '@crumbs/blocks';
 import { StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBag } from '../bag/BagContext';
 import { Icon } from './Icon';
 
 export function Header({ onTitleLongPress }: { onTitleLongPress: (() => void) | undefined }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const { count } = useBag();
 
   return (
-    <View style={[styles.row, { marginTop: insets.top }]}>
+    <View style={styles.row}>
       <Text
         accessibilityRole="header"
         maxFontSizeMultiplier={1.6}

@@ -9,7 +9,7 @@ export function TextCard({ block }: BlockProps<'text'>) {
   return (
     <View style={[styles.card, { backgroundColor: theme.card }]}>
       <CategoryIcon name="cakes" width={64} />
-      <Text style={[type.statement, styles.body, { color: theme.ink }]}>{block.body}</Text>
+      <Text maxFontSizeMultiplier={2.2} style={[type.statement, styles.body, { color: theme.ink }]}>{block.body}</Text>
     </View>
   );
 }

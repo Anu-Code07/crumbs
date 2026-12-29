@@ -23,6 +23,8 @@ type Props = {
   layout: Layout;
   host: BlockHost;
   header?: ReactNode;
+  /** Space for the status bar. Content scrolls below it, never under it. */
+  topInset?: number;
   onBlockError?(blockId: string, error: Error): void;
 };
 
@@ -39,7 +41,7 @@ export function LayoutRenderer(props: Props) {
   );
 }
 
-function Screen({ layout, host, header, onBlockError }: Props) {
+function Screen({ layout, host, header, topInset = 0, onBlockError }: Props) {
   const { bg } = useTheme();
   const background = useAnimatedStyle(() => ({
     backgroundColor: withTiming(bg, {
@@ -49,20 +51,21 @@ function Screen({ layout, host, header, onBlockError }: Props) {
   }));
 
   return (
-    <Animated.ScrollView
-      style={[styles.screen, background]}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      {header}
-      {layout.blocks.map((block) => (
-        <Animated.View key={block.id} layout={glide} entering={appear}>
-          <BlockBoundary block={block} onError={onBlockError}>
-            <BlockSlot block={block} host={host} />
-          </BlockBoundary>
-        </Animated.View>
-      ))}
-    </Animated.ScrollView>
+    <Animated.View style={[styles.screen, { paddingTop: topInset }, background]}>
+      <Animated.ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {header}
+        {layout.blocks.map((block) => (
+          <Animated.View key={block.id} layout={glide} entering={appear}>
+            <BlockBoundary block={block} onError={onBlockError}>
+              <BlockSlot block={block} host={host} />
+            </BlockBoundary>
+          </Animated.View>
+        ))}
+      </Animated.ScrollView>
+    </Animated.View>
   );
 }
 

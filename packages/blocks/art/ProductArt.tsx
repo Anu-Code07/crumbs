@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import Svg, { Ellipse, G, Path, Rect } from 'react-native-svg';
 import type { ArtName } from '../products';
 import { onAccent } from '../theme';
@@ -51,7 +51,8 @@ export function ProductArt({ name, stage, floor, width = 170 }: Props) {
   return (
     <Svg width={width} height={(width * 150) / 170} viewBox="0 0 170 150">
       {floor && <Rect y={118} width={170} height={32} fill={floor} />}
-      {desserts[name](stage)}
+      {/* Keyed for the same reason as BannerArt. */}
+      <Fragment key={name}>{desserts[name](stage)}</Fragment>
     </Svg>
   );
 }

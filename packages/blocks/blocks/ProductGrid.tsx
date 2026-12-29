@@ -51,10 +51,10 @@ function ProductCard({ product, warm, onPress }: CardProps) {
         <View style={[styles.floor, { backgroundColor: floor }]} />
         <ProductArt name={product.art} stage={stage} />
       </Decorative>
-      <Text style={[type.itemName, { color: theme.ink }]}>{product.name}</Text>
+      <Text maxFontSizeMultiplier={1.7} style={[type.itemName, { color: theme.ink }]}>{product.name}</Text>
       <View style={styles.prices}>
-        <Text style={[type.body, { color: theme.muted }]}>{price}</Text>
-        {oldPrice && <Text style={[type.body, styles.oldPrice, { color: theme.muted }]}>{oldPrice}</Text>}
+        <Text maxFontSizeMultiplier={1.7} style={[type.body, { color: theme.muted }]}>{price}</Text>
+        {oldPrice && <Text maxFontSizeMultiplier={1.7} style={[type.body, styles.oldPrice, { color: theme.muted }]}>{oldPrice}</Text>}
       </View>
     </Pressable>
   );

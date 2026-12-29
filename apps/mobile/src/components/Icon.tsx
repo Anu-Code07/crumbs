@@ -16,7 +16,13 @@ export function Icon({ name, color }: { name: IconName; color: string }) {
   return (
     <Decorative>
       <Svg width={box} height={box} viewBox={`0 0 ${box} ${box}`} fill="none">
-        <Path d={d} stroke={color} strokeWidth={name === 'back' ? 2.4 : 2} strokeLinecap="round" strokeLinejoin="round" />
+        <Path
+          d={d}
+          stroke={color}
+          strokeWidth={name === 'back' ? 2.4 : 2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </Svg>
     </Decorative>
   );

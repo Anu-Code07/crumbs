@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import type { Block } from '../schema';
 import type { Theme } from '../theme';
@@ -42,7 +42,8 @@ export function BannerArt({ name }: { name: BannerArtName }) {
       {theme.decoration === 'garland' && (
         <Path d="M150 -2Q205 40 250 4Q300 42 352 0" fill="none" stroke="#FFD84A" strokeWidth={10} strokeLinecap="round" strokeDasharray="0 11" />
       )}
-      {desserts[name](theme)}
+      {/* Keyed: a reused SVG group keeps the previous dessert's transform on iOS. */}
+      <Fragment key={name}>{desserts[name](theme)}</Fragment>
       {theme.decoration === 'snow' && (
         <G>
           <Path d="M330 60H331 M206 108H207 M336 142H337 M190 176H191 M318 22H319 M240 22H241 M338 214H339" stroke="#FFFFFF" strokeWidth={9} strokeLinecap="round" />

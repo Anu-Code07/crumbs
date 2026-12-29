@@ -26,12 +26,13 @@ export function Coupon({ block, host }: BlockProps<'coupon'>) {
   return (
     <View style={[styles.ticket, { backgroundColor: theme.accent }]}>
       <View style={styles.words}>
-        <Text style={styles.title}>{block.title}</Text>
-        {block.detail !== '' && <Text style={styles.detail}>{block.detail}</Text>}
+        <Text maxFontSizeMultiplier={1.6} style={styles.title}>{block.title}</Text>
+        {block.detail !== '' && <Text maxFontSizeMultiplier={1.6} style={styles.detail}>{block.detail}</Text>}
       </View>
       <Decorative style={styles.perforation}>
-        <Svg width={2} height="100%" style={styles.dashes}>
-          <Line x1={1} x2={1} y1={14} y2="100%" stroke={onAccent} strokeWidth={2} strokeDasharray="6 5" />
+        {/* Absolute, so the line follows the ticket's height instead of setting it. */}
+        <Svg style={StyleSheet.absoluteFill}>
+          <Line x1={10} x2={10} y1={14} y2="100%" stroke={onAccent} strokeWidth={2} strokeDasharray="6 5" />
         </Svg>
         <View style={[styles.notch, styles.top, { backgroundColor: theme.bg }]} />
         <View style={[styles.notch, styles.bottom, { backgroundColor: theme.bg }]} />
@@ -65,7 +66,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.extraBold, fontSize: 22, letterSpacing: -0.4, color: onAccent },
   detail: { fontFamily: fonts.medium, fontSize: 15, color: onAccent },
   perforation: { width: 20, alignSelf: 'stretch', alignItems: 'center', marginHorizontal: 12 },
-  dashes: { flex: 1 },
   notch: { position: 'absolute', width: 20, height: 20, borderRadius: 10 },
   top: { top: -10 },
   bottom: { bottom: -10 },

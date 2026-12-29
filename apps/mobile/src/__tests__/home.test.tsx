@@ -1,14 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { Pressable, Text } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BagProvider, useBag } from '../bag/BagContext';
 import { Header } from '../components/Header';
-
-const initialMetrics = {
-  frame: { x: 0, y: 0, width: 390, height: 844 },
-  insets: { top: 47, right: 0, bottom: 34, left: 0 },
-};
 
 const open = (initialUrl: string) => renderRouter('./app', { initialUrl });
 
@@ -78,12 +72,10 @@ test('the bag counts what was added and hides its badge at zero', async () => {
     );
   }
   await render(
-    <SafeAreaProvider initialMetrics={initialMetrics}>
-      <BagProvider>
-        <Header onTitleLongPress={undefined} />
-        <AddButton />
-      </BagProvider>
-    </SafeAreaProvider>,
+    <BagProvider>
+      <Header onTitleLongPress={undefined} />
+      <AddButton />
+    </BagProvider>,
   );
   expect(screen.getByLabelText('Bag, 0 items')).toBeOnTheScreen();
   expect(screen.queryByText('0', { includeHiddenElements: true })).toBeNull();

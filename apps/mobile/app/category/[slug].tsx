@@ -10,6 +10,9 @@ const titleOf = (slug: string) => {
 export default function CategoryScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   return (
-    <ProductList title={titleOf(slug)} products={bundledProducts.filter((p) => p.category === slug)} />
+    <ProductList
+      title={titleOf(slug)}
+      products={bundledProducts.filter((p) => p.category === slug)}
+    />
   );
 }

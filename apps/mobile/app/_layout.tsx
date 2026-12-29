@@ -9,6 +9,7 @@ import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { BagProvider } from '../src/bag/BagContext';
+import { SplashOverlay } from '../src/components/SplashOverlay';
 import { LayoutProvider, useCurrentLayout } from '../src/data/LayoutContext';
 
 SplashScreen.preventAutoHideAsync();
@@ -42,6 +43,7 @@ function Screens() {
     <>
       <StatusBar style={layout.theme === 'everyday' ? 'dark' : 'light'} />
       <Stack screenOptions={{ headerShown: false }} />
+      <SplashOverlay />
     </>
   );
 }
