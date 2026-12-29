@@ -47,10 +47,27 @@ export type Block = z.infer<typeof blockSchema>;
 export const themeNames = ['everyday', 'diwali', 'christmas'] as const;
 export type ThemeName = (typeof themeNames)[number];
 export type Layout = { theme: ThemeName; blocks: Block[] };
-export type ParseResult = { layout: Layout; skipped: number };
+export type SkipReason = 'unknown-type' | 'invalid' | 'duplicate-id';
+/** Where the block sat in the payload and why it was dropped, so the host can log it. */
+export type SkippedBlock = { index: number; id?: string; reason: SkipReason };
+export type ParseResult = { layout: Layout; skipped: SkippedBlock[] };
+
+const blockTypes: ReadonlySet<string> = new Set(
+  blockSchema.options.map((option) => option.shape.type.value),
+);
 
 /**
- * Returns null when the payload isn't a layout at all, or has no usable block.
+ * Decides whether what survived parsing is worth showing. Returning false sends
+ * the caller to the last good layout instead.
+ *
+ * TODO(developer): today one good block is enough, even if nine were skipped.
+ */
+export function isUsable(kept: Block[], _skipped: SkippedBlock[]): boolean {
+  return kept.length > 0;
+}
+
+/**
+ * Returns null when the payload isn't a layout at all, or isn't usable.
  * The caller then falls back to the cached or bundled layout.
  */
 export function parseLayout(input: unknown): ParseResult | null {
@@ -58,16 +75,30 @@ export function parseLayout(input: unknown): ParseResult | null {
   if (!outer.success) return null;
 
   const blocks: Block[] = [];
+  const skipped: SkippedBlock[] = [];
   const seen = new Set<string>();
-  for (const raw of outer.data.blocks) {
+
+  outer.data.blocks.forEach((raw, index) => {
     const parsed = blockSchema.safeParse(raw);
-    if (!parsed.success || seen.has(parsed.data.id)) continue;
-    seen.add(parsed.data.id);
-    blocks.push(parsed.data);
-  }
-  if (blocks.length === 0) return null;
+    if (!parsed.success) {
+      skipped.push(describeSkip(raw, index));
+    } else if (seen.has(parsed.data.id)) {
+      skipped.push({ index, id: parsed.data.id, reason: 'duplicate-id' });
+    } else {
+      seen.add(parsed.data.id);
+      blocks.push(parsed.data);
+    }
+  });
+  if (!isUsable(blocks, skipped)) return null;
 
   // A theme this app version doesn't know falls back to everyday.
   const theme = themeNames.find((name) => name === outer.data.theme) ?? 'everyday';
-  return { layout: { theme, blocks }, skipped: outer.data.blocks.length - blocks.length };
+  return { layout: { theme, blocks }, skipped };
+}
+
+function describeSkip(raw: unknown, index: number): SkippedBlock {
+  if (typeof raw !== 'object' || raw === null) return { index, reason: 'invalid' };
+  const { id, type } = raw as { id?: unknown; type?: unknown };
+  const reason = typeof type === 'string' && !blockTypes.has(type) ? 'unknown-type' : 'invalid';
+  return typeof id === 'string' ? { index, id, reason } : { index, reason };
 }
