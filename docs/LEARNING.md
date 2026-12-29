@@ -5,13 +5,13 @@ Written for someone who knows Flutter. Each section says what the pattern is, wh
 ## The path of one layout
 
 ```
-JSON ──> parseLayout ──> Layout ──> CrumbsProvider ──> ServerSlot ──> BlockBoundary ──> Banner, Grid, ...
+JSON ──> schema.parse ──> Layout ──> CrumbsProvider ──> ServerSlot ──> BlockBoundary ──> Banner, Grid, ...
 (untrusted) (checks once) (trusted)  (shares it)     (picks blocks)  (contains crashes)  (draw)
 ```
 
 ## The SDK and the app
 - **What:** `packages/crumbs` is a reusable SDK. `packages/blocks` registers Crumbs' own blocks with it. `apps/mobile` is the app.
-- **Where:** `createCrumbs({ parse, blocks })` in `packages/blocks/crumbs.ts` is the only place they meet.
+- **Where:** `createCrumbs(schema).components({ ... })` in `packages/blocks/crumbs.ts` is the only place they meet.
 - **Flutter equivalent:** a pure Dart package with a widget registry, and an app that registers its widgets at start-up.
 - **Trade-off:** a registry is less direct than importing a component. In return the SDK can be tested with made-up blocks and reused in another app.
 
@@ -22,6 +22,19 @@ JSON ──> parseLayout ──> Layout ──> CrumbsProvider ──> ServerSlo
 - **Trade-off:** the app decides *where* server content can go, and the server decides *what* goes there. A new slot needs an app release.
 - **Why publish all slots together:** one theme, one version, one rollback. Publishing slots separately could put a Diwali banner above a Christmas grid.
 
+## Pieces: UIs that no release contains
+- **What:** a `group` holds other blocks, so the server can combine headings, pictures, buttons and live products into something new.
+- **Where:** `containers` in `packages/blocks/schema.ts`; `Group.tsx` and `pieces.tsx` draw them.
+- **Flutter equivalent:** building a widget tree from JSON, where each `type` maps to a widget builder.
+- **Trade-off:** more freedom means more ways to make something ugly. Groups offer named backgrounds instead of colours, and `Surface.tsx` keeps text readable on each one.
+
+## Following the live layout
+- **What:** the app shows the cached layout at once, then asks the server, then listens for changes.
+- **Where:** `apps/mobile/src/data/useLiveLayout.ts`. It knows a `LayoutSource`, not Supabase.
+- **Flutter equivalent:** a repository interface with a `Stream`, injected into a Cubit.
+- **Trade-off:** Realtime only says that something changed, so there is one extra request. In return, starting, waking and changing all use the same path.
+- **The bug to know about:** answers can arrive out of order. Each request gets a number, and an answer that isn't from the latest one is dropped.
+
 ## Server-driven UI
 - **What:** the server sends which blocks to show and in what order. The app already contains the code for every block.
 - **Where:** `packages/blocks/schema.ts` defines what a layout can say. `examples/*.json` are real layouts.
@@ -30,7 +43,7 @@ JSON ──> parseLayout ──> Layout ──> CrumbsProvider ──> ServerSlo
 
 ## One trust boundary
 - **What:** server data is checked once, where it enters. After that, types can be trusted.
-- **Where:** `createParser` in `packages/crumbs/parser.ts`. It returns the good blocks plus the reason each bad one was skipped.
+- **Where:** `defineSchema` in `packages/crumbs/schema.ts`. It returns the good blocks plus the reason each bad one was skipped.
 - **Flutter equivalent:** a `fromJson` in the data layer that drops bad items instead of throwing, returning a pure domain entity.
 - **Trade-off:** a mistake in a layout never crashes the app, but it can go unnoticed. So skips are reported and logged.
 

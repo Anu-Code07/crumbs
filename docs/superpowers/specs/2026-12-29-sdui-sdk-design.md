@@ -27,5 +27,10 @@ Block ids are unique across the whole document.
 - Slot and block names are typed: a typo or an unregistered block fails the type check.
 - Usable means at least one good block, and no more broken (`invalid`) blocks than good ones. Unknown types and slots only mean the app is old, so they don't count.
 
+## Added later the same day
+- The developer asked for UIs composed by the server, so schemas gained `containers`. A bad child is skipped without losing its container.
+- The API became `defineSchema` plus `createCrumbs(schema).components({ ... })`, so nobody writes generics by hand.
+- Published as `@anuraghq/crumbs`.
+
 ## Not now
-Publishing to npm, nested blocks, and more than one server-driven screen.
+More than one server-driven screen.

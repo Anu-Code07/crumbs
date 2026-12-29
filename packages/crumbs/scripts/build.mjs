@@ -21,4 +21,4 @@ const published = {
   publishConfig: { access: 'public' },
 };
 writeFileSync('dist/package.json', `${JSON.stringify(published, null, 2)}\n`);
-for (const file of ['README.md', 'LICENSE']) copyFileSync(file, `dist/${file}`);
+for (const file of ['README.md', 'LICENSE', 'demo.gif']) copyFileSync(file, `dist/${file}`);
