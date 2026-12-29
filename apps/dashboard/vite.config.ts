@@ -39,6 +39,8 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   define: { global: 'globalThis', __DEV__: JSON.stringify(process.env.NODE_ENV !== 'production') },
+  // The dev server prepares dependencies separately and needs the same rule.
+  optimizeDeps: { rolldownOptions: { resolve: { extensions } } },
   test: {
     environment: 'jsdom',
     setupFiles: './src/testSetup.ts',
