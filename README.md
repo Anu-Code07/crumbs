@@ -14,7 +14,7 @@
 | [`packages/crumbs`](packages/crumbs) | **The SDK**, `@anuraghq/crumbs`. Knows nothing about desserts. |
 | [`packages/blocks`](packages/blocks) | The shop's schema, themes and components, registered with the SDK. |
 | [`apps/mobile`](apps/mobile) | **The shop.** Expo and React Native, mixing its own code with server slots. |
-| [`apps/dashboard`](apps/dashboard) | **The editor.** Build a layout, preview the real components, publish, roll back. |
+| [`apps/dashboard`](apps/dashboard) | **The editor.** Build a layout, preview the real components, publish to a share of phones, compare results, roll back. |
 | [`supabase`](supabase) | Tables, access rules, and tests for both. |
 
 ## How it works
@@ -47,6 +47,8 @@ A block travels from JSON to screen like this:
 | Realtime says *that* something changed, not *what* | One fetch path for start, wake and change | One extra request |
 | A new layout waits until Home is at the top | Nothing moves under someone's finger | It can arrive a little later |
 | Publishing says which version it expects to replace | Two editors can't overwrite each other unseen | The second one has to look, then publish again |
+| Each phone decides its own side of a rollout, from a hash of its random id and the version | The same phone always gets the same answer, and widening only adds phones | The server can't pick a phone by hand |
+| Events are kept once per phone and version | Results compare phones, not taps, and sending twice is harmless | No tap counts, and events made offline are lost |
 | Prices come from the app's data, not the layout | A layout can't show a wrong price | A layout can only name products |
 
 Longer notes, with Flutter comparisons: [docs/LEARNING.md](docs/LEARNING.md).
@@ -64,7 +66,7 @@ That's enough to edit and preview. To publish, create a Supabase project, run [`
 
 ## Not done yet
 
-Percentage rollouts with per-version results, products from the server, and store builds. Tested on the iOS simulator and in Chrome; not yet on Android or a physical phone.
+Products from the server, over-the-air code updates, and store builds. Tested on the iOS simulator and in Chrome; not yet on Android or a physical phone.
 
 ## Licence
 

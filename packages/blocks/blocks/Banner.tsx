@@ -11,14 +11,17 @@ export function Banner({ block, host }: BlockProps<'banner'>) {
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${block.headline}. ${block.cta.label}`}
-      onPress={() => host.onNavigate(block.cta.href)}
+      onPress={() => host.onNavigate(block.cta.href, block.id)}
       style={[styles.card, { backgroundColor: theme.hero }]}
     >
       <Decorative style={styles.art}>
         <BannerArt name={block.art} />
       </Decorative>
       {/* Capped: "Gingerbread" breaks mid-word in this column from about 1.18. */}
-      <Text maxFontSizeMultiplier={1.15} style={[type.banner, styles.headline, { color: theme.heroInk }]}>
+      <Text
+        maxFontSizeMultiplier={1.15}
+        style={[type.banner, styles.headline, { color: theme.heroInk }]}
+      >
         {block.headline}
       </Text>
       <View style={styles.cta}>
@@ -44,6 +47,11 @@ const styles = StyleSheet.create({
   },
   art: { position: 'absolute', right: 0, bottom: 0 },
   headline: { width: 184 },
-  cta: { paddingHorizontal: 20, paddingVertical: 12, borderRadius: radius.pill, backgroundColor: '#FFFFFF' },
+  cta: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: radius.pill,
+    backgroundColor: '#FFFFFF',
+  },
   ctaLabel: { ...type.body, fontFamily: type.itemName.fontFamily, color: onAccent },
 });

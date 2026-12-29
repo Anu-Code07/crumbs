@@ -3,11 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { getBundledLayout } from './bundled';
 import { host } from './host';
+import type { Release } from './rollout';
+
+export type { Release };
 
 /** Where live layouts come from. The app knows nothing about Supabase beyond this. */
 export type LayoutSource = {
-  /** Resolves to null when nothing is published. */
-  fetchLive(): Promise<unknown>;
+  /** The version meant for this phone. Resolves to null when nothing is published. */
+  fetchLive(): Promise<Release | null>;
   /** Calls back whenever the live layout may have changed. Returns a way to stop. */
   onChange(listener: () => void): () => void;
 };
@@ -17,16 +20,19 @@ export type LayoutCache = {
   write(raw: string): Promise<void>;
 };
 
-type Candidate = { raw: string; layout: Layout };
+type Shown = { layout: Layout; versionId: string | null };
+type Candidate = Shown & { raw: string };
 
-/** Null when this app can't use it. The JSON text is kept to tell whether two layouts are the same. */
-function check(json: unknown): Candidate | null {
-  const result = pickLayout([json], host, ({ reason, skipped }) =>
+/** Null when this app can't use it. The JSON text is kept to tell whether two releases are the same. */
+function check(release: unknown): Candidate | null {
+  const { versionId, layout } = (release ?? {}) as Partial<Release>;
+  if (typeof versionId !== 'string') return null;
+  const result = pickLayout([layout], host, ({ reason, skipped }) =>
     console.warn(`Layout refused: ${reason}`, skipped),
   );
   if (!result) return null;
   if (result.skipped.length > 0) console.warn('Skipped blocks', result.skipped);
-  return { raw: JSON.stringify(json), layout: result.layout };
+  return { raw: JSON.stringify({ versionId, layout }), versionId, layout: result.layout };
 }
 
 function parseJson(raw: string): unknown {
@@ -42,7 +48,10 @@ const LAST_RETRY_MS = 60_000;
 
 /** Shows the best layout available now, and follows the live one from then on. */
 export function useLiveLayout(source: LayoutSource | null, cache: LayoutCache) {
-  const [layout, setLayout] = useState(() => getBundledLayout(themeNames[0]));
+  const [current, setCurrent] = useState<Shown>(() => ({
+    layout: getBundledLayout(themeNames[0]),
+    versionId: null,
+  }));
   const shown = useRef<string | null>(null);
   const waiting = useRef<Candidate | null>(null);
   const settled = useRef(true);
@@ -50,7 +59,7 @@ export function useLiveLayout(source: LayoutSource | null, cache: LayoutCache) {
   const show = useCallback((next: Candidate) => {
     shown.current = next.raw;
     waiting.current = null;
-    setLayout(next.layout);
+    setCurrent({ layout: next.layout, versionId: next.versionId });
   }, []);
 
   /** A layout never changes under someone's finger: it waits until Home is back at the top. */
@@ -84,13 +93,13 @@ export function useLiveLayout(source: LayoutSource | null, cache: LayoutCache) {
       clearTimeout(retry);
       const turn = ++started;
       try {
-        const json = await source.fetchLive();
+        const release = await source.fetchLive();
         // Answers can arrive out of order. Only a newer answer makes this one out of date;
         // a newer request that failed doesn't.
         if (stopped || turn < newest) return;
         newest = turn;
         failures = 0;
-        const next = json === null ? null : check(json);
+        const next = release === null ? null : check(release);
         if (!next) return;
         offer(next);
         // One save at a time, so the newest layout is always the last one written.
@@ -129,8 +138,8 @@ export function useLiveLayout(source: LayoutSource | null, cache: LayoutCache) {
   /** Development only: shows a bundled layout until the next publish. */
   const preview = useCallback((next: Layout) => {
     shown.current = null;
-    setLayout(next);
+    setCurrent({ layout: next, versionId: null });
   }, []);
 
-  return { layout, setSettled, preview };
+  return { ...current, setSettled, preview };
 }

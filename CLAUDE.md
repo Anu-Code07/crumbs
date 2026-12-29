@@ -17,7 +17,7 @@ This is a portfolio project. The parts that matter most are the live publish, sa
 - npm workspaces monorepo, TypeScript in strict mode
 - `apps/mobile`: Expo, Expo Router, Reanimated
 - `apps/dashboard`: Vite and React, with `react-native-web`, so the preview renders the real app components
-- `packages/crumbs`: the generic server-driven UI SDK (published as `@anuraghq/crumbs`): parser, `CrumbsProvider`, `ServerSlot`, `pickLayout`. Knows nothing about Crumbs.
+- `packages/crumbs`: the generic server-driven UI SDK (published as `@anuraghq/crumbs`): `defineSchema`, `createCrumbs`, `CrumbsProvider`, `ServerSlot`, `pickLayout`. Knows nothing about Crumbs.
 - `packages/blocks`: Crumbs' schema, theme, block components and `HomeView`, registered with the SDK. Imported by both apps.
 - Supabase: Postgres, Realtime, auth and row-level security
 - EAS Update for JavaScript updates
@@ -29,7 +29,7 @@ Use `npx expo install` for native packages so versions match the SDK. The develo
 1. The dashboard edits a draft layout: a theme plus an ordered list of blocks for each named slot. Screens are React code; the server only fills the slots.
 2. Publish writes a new row in `layout_versions`. Rows never change after that.
 3. `releases` points to the live version, a rollout percentage and the version everyone else gets.
-4. The app hears the change through Realtime, fetches the layout, validates it and renders it.
+4. The app hears the change through Realtime, fetches the layout, validates it and renders it. Which side of a rollout it is on is decided on the phone (`apps/mobile/src/data/rollout.ts`).
 5. Rollback points `releases` at an older version. It never edits or deletes one.
 
 ## Data model
@@ -37,7 +37,7 @@ Use `npx expo install` for native packages so versions match the SDK. The develo
 - `layout_versions`: id, screen, number, layout (jsonb), created_by, created_at. Unique on (screen, number).
 - `releases`: screen (primary key), version_id, fallback_version_id, rollout_percent, updated_at
 - `products`: id, name, price_paise, sale_price_paise, art, category
-- `events`: id, device_id, version_id, type (`view | tap | add_to_bag`), block_id, created_at
+- `events`: device_id, version_id, type (`view | tap | add_to_bag`), block_id, created_at. One row per phone, version, type and block, because results count phones. Written through `record_event` and read through `version_results`, never directly.
 
 ## Rules that must hold
 

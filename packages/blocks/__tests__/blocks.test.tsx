@@ -36,7 +36,7 @@ test('banner opens its link', async () => {
   );
   expect(screen.getByText('Doughnuts before noon')).toBeOnTheScreen();
   await fireEvent.press(screen.getByText('Shop doughnuts'));
-  expect(host.onNavigate).toHaveBeenCalledWith('/category/doughnuts');
+  expect(host.onNavigate).toHaveBeenCalledWith('/category/doughnuts', 'hero');
 });
 
 test('carousel opens a category', async () => {
@@ -44,7 +44,7 @@ test('carousel opens a category', async () => {
     <Carousel host={host} block={{ id: 'c', type: 'carousel', categories: ['cakes', 'boxes'] }} />,
   );
   await fireEvent.press(screen.getByRole('link', { name: 'Cakes' }));
-  expect(host.onNavigate).toHaveBeenCalledWith('/category/cakes');
+  expect(host.onNavigate).toHaveBeenCalledWith('/category/cakes', 'c');
 });
 
 describe('grid', () => {
@@ -57,7 +57,7 @@ describe('grid', () => {
     expect(screen.getByText('₹392')).toBeOnTheScreen();
     expect(screen.getByText('₹560')).toHaveStyle({ textDecorationLine: 'line-through' });
     await fireEvent.press(screen.getByRole('link', { name: 'Besan laddoo, ₹392, was ₹560' }));
-    expect(host.onNavigate).toHaveBeenCalledWith('/product/besan-laddoo');
+    expect(host.onNavigate).toHaveBeenCalledWith('/product/besan-laddoo', 'g');
   });
 
   test('ignores products it cannot find', async () => {
@@ -110,7 +110,7 @@ describe('coupon', () => {
   test('copies its code, says so, then offers it again', async () => {
     await show(coupon('ROSHNI'));
     await fireEvent.press(screen.getByRole('button', { name: 'Copy code ROSHNI' }));
-    expect(host.onCopyCode).toHaveBeenCalledWith('ROSHNI');
+    expect(host.onCopyCode).toHaveBeenCalledWith('ROSHNI', 'c');
     expect(screen.getByText('Copied')).toBeOnTheScreen();
     await act(() => jest.advanceTimersByTime(2000));
     expect(screen.getByText('ROSHNI')).toBeOnTheScreen();

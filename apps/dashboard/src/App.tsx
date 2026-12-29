@@ -10,6 +10,7 @@ import { Preview } from './Preview';
 import { PublishPanel } from './PublishPanel';
 import { sameLayout, type Server } from './server';
 import { loadDraft, saveDraft, toDocument } from './storage';
+import { EVERYONE, RolloutPicker } from './Rollout';
 import { usePublishing } from './usePublishing';
 
 const themeLabels: Record<ThemeName, string> = {
@@ -26,6 +27,7 @@ export function App({ server }: { server: Server | null }) {
   const [draft] = useState(loadDraft);
   const [history, dispatch] = useReducer(reduce, draft ?? examples.everyday, start);
   const [saved, setSaved] = useState(true);
+  const [percent, setPercent] = useState(EVERYONE);
   const layout = history.present;
 
   // Until the first edit there is no draft, only a starting point, so nothing is saved.
@@ -68,7 +70,9 @@ export function App({ server }: { server: Server | null }) {
                 ? 'Draft saved in this browser'
                 : 'Editing a sample'
               : isLive
-                ? 'Live on phones'
+                ? published.rollout
+                  ? `Live on ${published.rollout.percent}% of phones`
+                  : 'Live on phones'
                 : live
                   ? 'Unpublished changes'
                   : 'Not published yet'}
@@ -80,12 +84,13 @@ export function App({ server }: { server: Server | null }) {
         >
           Undo
         </button>
+        {signedIn && live && <RolloutPicker percent={percent} onChange={setPercent} />}
         {signedIn && (
           <button
             className="publish"
             disabled={busy || !published || isLive || showsNothing}
             title={showsNothing ? 'Every group is empty, so phones would show nothing' : undefined}
-            onClick={() => publishing.publish(layout)}
+            onClick={() => publishing.publish(layout, live ? percent : EVERYONE)}
           >
             Publish
           </button>

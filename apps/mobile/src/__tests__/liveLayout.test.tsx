@@ -1,16 +1,20 @@
 import everyday from '@crumbs/blocks/examples/everyday.json';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { useLiveLayout, type LayoutCache, type LayoutSource } from '../data/useLiveLayout';
+import {
+  useLiveLayout,
+  type LayoutCache,
+  type LayoutSource,
+  type Release,
+} from '../data/useLiveLayout';
 
 const doc = (id: string) => ({
-  schemaVersion: 1,
-  theme: 'everyday',
-  slots: { top: [{ id, type: 'text', body: id }] },
+  versionId: `version-${id}`,
+  layout: { schemaVersion: 1, theme: 'everyday', slots: { top: [{ id, type: 'text', body: id }] } },
 });
 const flush = () => act(async () => {});
 
-function fakes(live: unknown, cached: string | null = null) {
+function fakes(live: Release | null, cached: string | null = null) {
   const server = { live, offline: false, notify: () => {}, stopped: false };
   const source: LayoutSource = {
     fetchLive: async () => {
@@ -34,13 +38,13 @@ function fakes(live: unknown, cached: string | null = null) {
   return { server, source, store, cache };
 }
 
-async function start(live: unknown, cached?: string, offline = false) {
+async function start(live: Release | null, cached?: string, offline = false) {
   const all = fakes(live, cached);
   all.server.offline = offline;
   const hook = await renderHook(() => useLiveLayout(all.source, all.cache));
   await flush();
   const shown = () => hook.result.current.layout.slots.top[0]?.id;
-  const publish = async (next: unknown) => {
+  const publish = async (next: Release | null) => {
     all.server.live = next;
     // Not awaited: one test leaves an answer hanging on purpose.
     await act(async () => void all.server.notify());
@@ -56,6 +60,17 @@ test('shows the live layout and keeps it for next time', async () => {
   const { shown, store } = await start(doc('live'));
   expect(shown()).toBe('live');
   expect(JSON.parse(store.value!)).toEqual(doc('live'));
+});
+
+test('knows which version is on screen, also when it came from the cache', async () => {
+  const { hook, publish } = await start(doc('one'));
+  expect(hook.result.current.versionId).toBe('version-one');
+  await publish({ versionId: 'bad', layout: { schemaVersion: 99 } });
+  expect(hook.result.current.versionId).toBe('version-one');
+  const offline = await start(null, JSON.stringify(doc('cached')), true);
+  expect(offline.hook.result.current.versionId).toBe('version-cached');
+  const bundled = await start(null, undefined, true);
+  expect(bundled.hook.result.current.versionId).toBeNull();
 });
 
 test('a publish changes the screen while the app is open', async () => {
@@ -79,7 +94,7 @@ test.each([
 
 test('a bad publish changes neither the screen nor the cache', async () => {
   const { shown, store, publish } = await start(doc('good'));
-  await publish({ schemaVersion: 99 });
+  await publish({ versionId: 'bad', layout: { schemaVersion: 99 } });
   expect(shown()).toBe('good');
   expect(store.value).toBe(JSON.stringify(doc('good')));
 });
@@ -104,8 +119,8 @@ test('a rollback cancels a layout that was still waiting', async () => {
 
 test('a slow old answer does not replace a newer one', async () => {
   const { source, shown, publish } = await start(doc('one'));
-  let answerSlowly = (_: unknown) => {};
-  const slow = new Promise((resolve) => (answerSlowly = resolve));
+  let answerSlowly = (_: Release | null) => {};
+  const slow = new Promise<Release | null>((resolve) => (answerSlowly = resolve));
   const normal = source.fetchLive;
   source.fetchLive = () => slow;
   await publish(null);
@@ -117,7 +132,7 @@ test('a slow old answer does not replace a newer one', async () => {
 
 test('a good answer is used even when a later request fails', async () => {
   const { server, source, shown, publish } = await start(doc('one'));
-  let answer = (_: unknown) => {};
+  let answer = (_: Release | null) => {};
   source.fetchLive = () => new Promise((resolve) => (answer = resolve));
   await publish(null);
   source.fetchLive = async () => {

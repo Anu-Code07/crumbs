@@ -43,7 +43,7 @@ export function ButtonPiece({ block, host }: BlockProps<'button'>) {
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={block.label}
-      onPress={() => host.onNavigate(block.href)}
+      onPress={() => host.onNavigate(block.href, block.id)}
       style={styles.button}
     >
       <Text maxFontSizeMultiplier={1.6} style={styles.label}>

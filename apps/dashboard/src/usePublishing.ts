@@ -47,7 +47,13 @@ export function usePublishing(server: Server | null) {
     signIn: (email: string, password: string) =>
       server && void run(() => server.signIn(email, password)),
     signOut: () => server && void run(() => server.signOut()),
-    publish: (layout: Layout) => change((s) => s.publish(layout, published?.liveNumber ?? null)),
+    refresh: () => change(async () => {}),
+    publish: (layout: Layout, percent: number) =>
+      change((s) => s.publish(layout, published?.liveNumber ?? null, percent)),
+    setRollout: (percent: number) => {
+      const live = published?.liveNumber;
+      if (live) change((s) => s.setRollout(percent, live));
+    },
     rollBack: (number: number) => change((s) => s.rollBack(number)),
   };
 }

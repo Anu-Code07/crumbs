@@ -2,12 +2,14 @@ import { fonts, radius, useTheme } from '@crumbs/blocks';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text } from 'react-native';
 import { useBag } from '../bag/BagContext';
+import { useCurrentLayout } from '../data/LayoutContext';
 
 const ADDED_MS = 2000;
 
 export function AddToBagButton({ productId }: { productId: string }) {
   const theme = useTheme();
   const { count, add } = useBag();
+  const { track } = useCurrentLayout();
   // Counts taps rather than storing true, so each tap restarts the wait.
   const [taps, setTaps] = useState(0);
 
@@ -20,6 +22,7 @@ export function AddToBagButton({ productId }: { productId: string }) {
   const press = () => {
     const total = count + 1;
     add(productId);
+    track('add_to_bag');
     setTaps((n) => n + 1);
     AccessibilityInfo.announceForAccessibility(
       `Added to bag, ${total} ${total === 1 ? 'item' : 'items'}`,

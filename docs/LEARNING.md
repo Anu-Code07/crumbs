@@ -28,6 +28,14 @@ JSON ──> schema.parse ──> Layout ──> CrumbsProvider ──> ServerSl
 - **Flutter equivalent:** building a widget tree from JSON, where each `type` maps to a widget builder.
 - **Trade-off:** more freedom means more ways to make something ugly. Groups offer named backgrounds instead of colours, and `Surface.tsx` keeps text readable on each one.
 
+## Staged rollout: the same phone, the same answer
+- **What:** a new layout goes to 10% of phones first. Each phone hashes its random id with the version into a number from 0 to 99, and takes the new layout when that number is below the percentage.
+- **Where:** `bucketOf` and `versionFor` in `apps/mobile/src/data/rollout.ts`.
+- **Flutter equivalent:** what Firebase Remote Config does for a percentage condition, in about ten lines of Dart.
+- **Why not random:** `Math.random() < 0.1` on every start would flip people between two Home screens. A hash never changes its mind, and going from 10% to 50% keeps everyone who already had it.
+- **Why the version is in the hash:** without it, the same unlucky 10% would test every release.
+- **Trade-off:** with few phones, 10% can mean none, and small differences in results mean nothing. The dashboard doesn't test for significance.
+
 ## Following the live layout
 - **What:** the app shows the cached layout at once, then asks the server, then listens for changes.
 - **Where:** `apps/mobile/src/data/useLiveLayout.ts`. It knows a `LayoutSource`, not Supabase.

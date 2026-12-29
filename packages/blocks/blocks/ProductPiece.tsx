@@ -18,7 +18,7 @@ export function ProductPiece({ block, host }: BlockProps<'product'>) {
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${product.name}, ${price}${oldPrice ? `, was ${oldPrice}` : ''}`}
-      onPress={() => host.onNavigate(`/product/${product.id}`)}
+      onPress={() => host.onNavigate(`/product/${product.id}`, block.id)}
       style={styles.row}
     >
       <Decorative>

@@ -306,3 +306,21 @@ strong {
   font-family: 'RethinkSans-Bold', sans-serif;
   font-weight: normal;
 }
+header select {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--line);
+  border-radius: 24px;
+  background: #fff;
+}
+.rollout {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--field);
+}
+.rollout .pill {
+  background: #fff;
+}

@@ -1,30 +1,60 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { getDeviceId } from './deviceId';
+import { versionFor } from './rollout';
 import type { LayoutCache, LayoutSource } from './useLiveLayout';
+import type { ShopEvent } from './useTracker';
 
 const SCREEN = 'home';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
 
-/** Null when no server is set up. The app then runs on the layouts it shipped with. */
-export const layoutSource: LayoutSource | null = url && key ? createSource(url, key) : null;
+// Shoppers never sign in, so there is no session to keep.
+const client =
+  url && key
+    ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+    : null;
+const deviceId = getDeviceId(AsyncStorage);
 
-function createSource(url: string, key: string): LayoutSource {
-  // Shoppers never sign in, so there is no session to keep.
-  const client = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
+/** Null when no server is set up. The app then runs on the layouts it shipped with. */
+export const layoutSource: LayoutSource | null = client && createSource(client);
+
+export async function recordEvent({ versionId, type, blockId }: ShopEvent): Promise<void> {
+  if (!client) return;
+  const { error } = await client.rpc('record_event', {
+    p_device: await deviceId,
+    p_version: versionId,
+    p_type: type,
+    p_block: blockId,
   });
+  if (error) throw error;
+}
+
+type VersionRow = { id: string; layout: unknown };
+type ReleaseRow = { rollout_percent: number; version: VersionRow; fallback: VersionRow | null };
+
+const toRelease = ({ id, layout }: VersionRow) => ({ versionId: id, layout });
+
+function createSource(client: SupabaseClient): LayoutSource {
   return {
     fetchLive: async () => {
-      // Row-level security returns only the live version, however many exist.
       const { data, error } = await client
-        .from('layout_versions')
-        .select('layout')
+        .from('releases')
+        .select(
+          `rollout_percent,
+          version:layout_versions!releases_screen_version_id_fkey(id, layout),
+          fallback:layout_versions!releases_fallback_fkey(id, layout)`,
+        )
         .eq('screen', SCREEN)
-        .maybeSingle();
+        .maybeSingle<ReleaseRow>();
       if (error) throw error;
-      return data?.layout ?? null;
+      if (!data) return null;
+      return versionFor(await deviceId, {
+        percent: data.rollout_percent,
+        version: toRelease(data.version),
+        fallback: data.fallback && toRelease(data.fallback),
+      });
     },
     onChange: (listener) => {
       const channel = client
@@ -43,7 +73,8 @@ function createSource(url: string, key: string): LayoutSource {
   };
 }
 
-const CACHE_KEY = `crumbs-layout-${SCREEN}`;
+// The first builds cached a bare layout under another name.
+const CACHE_KEY = `crumbs-release-${SCREEN}`;
 
 export const layoutCache: LayoutCache = {
   read: () => AsyncStorage.getItem(CACHE_KEY),

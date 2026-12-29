@@ -15,5 +15,5 @@ export const hasProducts = (block: GridBlock, products: Products) =>
 export function Grid({ block, host }: BlockProps<'grid'>) {
   const products = findProducts(block, host.products);
   if (products.length === 0) return null;
-  return <ProductGrid products={products} onNavigate={host.onNavigate} />;
+  return <ProductGrid products={products} onNavigate={(href) => host.onNavigate(href, block.id)} />;
 }

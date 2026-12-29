@@ -42,7 +42,7 @@ test('the server can build a card nobody shipped', async () => {
   expect(screen.getByRole('header', { name: 'Midnight box' })).toBeOnTheScreen();
   expect(screen.getByText('Six doughnuts, still warm.')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('link', { name: 'Order now' }));
-  expect(host.onNavigate).toHaveBeenCalledWith('/category/doughnuts');
+  expect(host.onNavigate).toHaveBeenCalledWith('/category/doughnuts', 'b');
 });
 
 test('text stays readable on whatever it sits on, however deep', async () => {

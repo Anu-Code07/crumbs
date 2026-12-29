@@ -1,6 +1,6 @@
-import { HomeHeader, HomeView, type BlockFailure } from '@crumbs/blocks';
+import { HomeHeader, HomeView, type BlockFailure, type BlockHost } from '@crumbs/blocks';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBag } from '../../src/bag/BagContext';
 import { BagStrip } from '../../src/bag/BagStrip';
@@ -11,7 +11,7 @@ const logBlockError = ({ blockId, blockType, error }: BlockFailure) =>
   console.warn(`Block "${blockId}" (${blockType}) failed to render`, error);
 
 export default function HomeScreen() {
-  const { layout, setSettled, showNext } = useCurrentLayout();
+  const { layout, setSettled, track, showNext } = useCurrentLayout();
   const { count } = useBag();
   const insets = useSafeAreaInsets();
   const atTop = useRef(true);
@@ -21,6 +21,23 @@ export default function HomeScreen() {
       setSettled(atTop.current);
       return () => setSettled(false);
     }, [setSettled]),
+  );
+  // Runs again when another version appears, so each one gets its own view.
+  useFocusEffect(useCallback(() => track('view'), [track]));
+
+  const trackedHost = useMemo<BlockHost>(
+    () => ({
+      ...host,
+      onNavigate: (href, blockId) => {
+        track('tap', blockId);
+        host.onNavigate(href, blockId);
+      },
+      onCopyCode: (code, blockId) => {
+        track('tap', blockId);
+        return host.onCopyCode(code, blockId);
+      },
+    }),
+    [track],
   );
   const onAtTopChange = useCallback(
     (value: boolean) => {
@@ -33,7 +50,7 @@ export default function HomeScreen() {
   return (
     <HomeView
       layout={layout}
-      host={host}
+      host={trackedHost}
       topInset={insets.top}
       header={<HomeHeader bagCount={count} onTitleLongPress={showNext} />}
       middle={<BagStrip />}

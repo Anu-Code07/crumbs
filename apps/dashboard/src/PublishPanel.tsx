@@ -1,7 +1,8 @@
 import { parseLayout, type Layout } from '@crumbs/blocks/schema';
 import type { FormEvent } from 'react';
 import { everyBlock } from './draft';
-import type { Version } from './server';
+import { Rollout } from './Rollout';
+import type { Published, Results, Version } from './server';
 import type { Publishing } from './usePublishing';
 
 type Props = { publishing: Publishing; onEdit(layout: Layout): void };
@@ -57,20 +58,23 @@ function SignIn({ publishing }: { publishing: Publishing }) {
 }
 
 function Versions({ publishing, onEdit }: Props) {
-  const { published, busy, rollBack, signOut } = publishing;
+  const { published, busy, refresh, rollBack, signOut } = publishing;
   return (
     <section aria-label="Versions">
       <h2>Versions</h2>
       {published?.versions.length === 0 && <p className="hint">Nothing published yet.</p>}
+      {published && <Rollout published={published} publishing={publishing} />}
       <ul className="versions">
         {published?.versions.map((version) => {
-          const { number } = version;
+          const { number, results } = version;
+          const share = shareOf(number, published);
           const parsed = parseLayout(version.layout);
           return (
             <li key={number}>
               <div>
                 <strong>Version {number}</strong>
                 <span className="hint">{describe(version)}</span>
+                {results.phones > 0 && <span className="hint">{summarise(results)}</span>}
               </div>
               {parsed.ok && (
                 <button
@@ -81,8 +85,8 @@ function Versions({ publishing, onEdit }: Props) {
                   Edit
                 </button>
               )}
-              {number === published.liveNumber ? (
-                <span className="live">Live</span>
+              {share > 0 ? (
+                <span className="live">{share === 100 ? 'Live' : `${share}%`}</span>
               ) : (
                 <button
                   className="link"
@@ -97,11 +101,25 @@ function Versions({ publishing, onEdit }: Props) {
           );
         })}
       </ul>
+      <button className="link" disabled={busy} onClick={refresh}>
+        Refresh
+      </button>{' '}
       <button className="link" disabled={busy} onClick={signOut}>
         Sign out
       </button>
     </section>
   );
+}
+
+/** The share of phones that get this version. */
+function shareOf(number: number, { liveNumber, rollout }: Published): number {
+  if (number === liveNumber) return rollout?.percent ?? 100;
+  return rollout?.fallbackNumber === number ? 100 - rollout.percent : 0;
+}
+
+function summarise({ phones, tapped, added }: Results): string {
+  const share = (count: number) => `${Math.round((count / phones) * 100)}%`;
+  return `${phones} ${phones === 1 ? 'phone' : 'phones'}, ${share(tapped)} tapped, ${share(added)} added to bag`;
 }
 
 function describe({ layout, createdAt }: Version): string {

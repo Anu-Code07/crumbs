@@ -17,7 +17,7 @@ export function Carousel({ block, host }: BlockProps<'carousel'>) {
       key={`${name}-${index}`}
       accessibilityRole="link"
       accessibilityLabel={labels[name]}
-      onPress={() => host.onNavigate(`/category/${name}`)}
+      onPress={() => host.onNavigate(`/category/${name}`, block.id)}
       style={[styles.card, scrolls ? styles.fixed : styles.shared, { backgroundColor: theme.card }]}
     >
       <CategoryIcon name={name} />
@@ -29,7 +29,11 @@ export function Carousel({ block, host }: BlockProps<'carousel'>) {
 
   if (!scrolls) return <View style={styles.row}>{cards}</View>;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.row}
+    >
       {cards}
     </ScrollView>
   );
@@ -37,7 +41,13 @@ export function Carousel({ block, host }: BlockProps<'carousel'>) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
-  card: { minHeight: 116, borderRadius: radius.bar, padding: 14, justifyContent: 'space-between', gap: 6 },
+  card: {
+    minHeight: 116,
+    borderRadius: radius.bar,
+    padding: 14,
+    justifyContent: 'space-between',
+    gap: 6,
+  },
   shared: { flex: 1 },
   fixed: { width: 110 },
   label: { fontFamily: fonts.bold, fontSize: 16 },

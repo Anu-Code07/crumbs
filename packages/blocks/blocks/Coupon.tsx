@@ -33,7 +33,7 @@ export function Coupon({ block, host }: BlockProps<'coupon'>) {
   }, [status]);
 
   const copy = async () => {
-    const copied = await host.onCopyCode(block.code).catch(() => false);
+    const copied = await host.onCopyCode(block.code, block.id).catch(() => false);
     setStatus(copied ? 'copied' : 'failed');
     AccessibilityInfo.announceForAccessibility(copied ? 'Code copied' : 'Code not copied');
   };
