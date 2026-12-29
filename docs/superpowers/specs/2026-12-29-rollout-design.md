@@ -20,6 +20,7 @@ Publish to 10% of phones, compare how people respond, then widen to everyone or 
 - An event belongs to the version on screen, including a cached one. Built-in layouts aren't counted.
 
 ## Known limits
-- Anyone with the app's public key can send made-up events. Real use would need app attestation or rate limits.
+- Events are accepted only for a version phones are getting now, and taps only for a block in it. So a version's results close when it is replaced.
+- Someone with the app's public key can still invent device ids and so inflate results or fill the table. Real use would need app attestation or rate limits.
 - Events made offline are lost.
 - Results are plain percentages, with no significance test.

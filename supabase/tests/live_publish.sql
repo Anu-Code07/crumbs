@@ -21,6 +21,7 @@ do $$
 declare a text := '00000000-0000-0000-0000-00000000000a';
         b text := '00000000-0000-0000-0000-00000000000b';
         v uuid;
+        old uuid;
 begin
   perform pg_temp.act_as('authenticated', a);
   assert public.publish_layout('test', '{"n":1}', null) = 1, 'first version is 1';
@@ -53,8 +54,10 @@ begin
   perform pg_temp.act_as('authenticated', a);
   assert public.publish_layout('test', '{"n":3}', 1) = 3, 'publishing after a rollback keeps counting up';
 
+  select id into old from public.layout_versions where screen = 'test' and number = 1;
+
   -- Version 4 goes to 10% of phones, and version 3 stays on the rest.
-  assert public.publish_layout('test', '{"n":4}', 3, 10) = 4, 'a rollout is a normal version';
+  assert public.publish_layout('test', '{"slots":{"top":[{"id":"hero"},{"id":"box","children":[{"id":"offer"}]}]}}', 3, 10) = 4, 'a rollout is a normal version';
   perform pg_temp.act_as('anon', null);
   assert (select array_agg(number order by number) from public.layout_versions where screen = 'test') = '{3,4}', 'phones can read both sides of a rollout, and nothing else';
   assert pg_temp.refused($q$select public.set_rollout('test', 100, 4)$q$), 'a phone cannot widen a rollout';
@@ -67,6 +70,11 @@ begin
   perform public.record_event(a::uuid, v, 'view', null);
   perform public.record_event(a::uuid, v, 'tap', 'hero');
   perform public.record_event(a::uuid, v, 'tap', 'offer');
+  -- None of these could come from the app, so none may count.
+  perform public.record_event(b::uuid, v, 'tap', 'made-up');
+  perform public.record_event(b::uuid, v, 'tap', null);
+  perform public.record_event(b::uuid, v, 'add_to_bag', 'made-up');
+  perform public.record_event(b::uuid, old, 'view', null);
 
   perform pg_temp.act_as('authenticated', b);
   assert pg_temp.refused($q$select * from public.version_results('test')$q$), 'signing up is not enough to see results';
@@ -74,6 +82,7 @@ begin
 
   perform pg_temp.act_as('authenticated', a);
   assert (select (phones, tapped, added) = (2::bigint, 1::bigint, 0::bigint) from public.version_results('test') where number = 4), 'results count phones, not events';
+  assert not exists (select 1 from public.version_results('test') where number = 1), 'a replaced version takes no more events';
   assert public.publish_layout('test', '{"n":5}', 4, 20) = 5, 'a second trial replaces the first';
   assert (select f.number from public.releases r join public.layout_versions f on f.id = r.fallback_version_id where r.screen = 'test') = 3, 'and the rest still get the version that was on every phone';
   perform public.set_rollout('test', 50, 5);
