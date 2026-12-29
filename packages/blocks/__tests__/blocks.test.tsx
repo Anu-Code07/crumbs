@@ -1,0 +1,157 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { StyleSheet } from 'react-native';
+import { Banner } from '../blocks/Banner';
+import { Carousel } from '../blocks/Carousel';
+import { Countdown } from '../blocks/Countdown';
+import { Coupon } from '../blocks/Coupon';
+import { Grid } from '../blocks/Grid';
+import { TextCard } from '../blocks/TextCard';
+import type { BlockHost } from '../host';
+import { bundledProducts } from '../products';
+import { ThemeProvider } from '../ThemeContext';
+
+const host = {
+  products: Object.fromEntries(bundledProducts.map((p) => [p.id, p])),
+  onNavigate: jest.fn(),
+  onCopyCode: jest.fn(),
+} satisfies BlockHost;
+
+const show = (ui: ReactElement) => render(<ThemeProvider name="diwali">{ui}</ThemeProvider>);
+
+beforeEach(() => jest.clearAllMocks());
+
+test('banner opens its link', async () => {
+  await show(
+    <Banner
+      host={host}
+      block={{
+        id: 'hero',
+        type: 'banner',
+        headline: 'Doughnuts before noon',
+        art: 'doughnut',
+        cta: { label: 'Shop doughnuts', href: '/category/doughnuts' },
+      }}
+    />,
+  );
+  expect(screen.getByText('Doughnuts before noon')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Shop doughnuts'));
+  expect(host.onNavigate).toHaveBeenCalledWith('/category/doughnuts');
+});
+
+test('carousel opens a category', async () => {
+  await show(
+    <Carousel host={host} block={{ id: 'c', type: 'carousel', categories: ['cakes', 'boxes'] }} />,
+  );
+  await fireEvent.press(screen.getByRole('link', { name: 'Cakes' }));
+  expect(host.onNavigate).toHaveBeenCalledWith('/category/cakes');
+});
+
+describe('grid', () => {
+  const grid = (...productIds: string[]) => (
+    <Grid host={host} block={{ id: 'g', type: 'grid', productIds }} />
+  );
+
+  test('shows the sale price with the old price struck through', async () => {
+    await show(grid('besan-laddoo'));
+    expect(screen.getByText('₹392')).toBeOnTheScreen();
+    expect(screen.getByText('₹560')).toHaveStyle({ textDecorationLine: 'line-through' });
+    await fireEvent.press(screen.getByRole('link', { name: 'Besan laddoo, ₹392, was ₹560' }));
+    expect(host.onNavigate).toHaveBeenCalledWith('/product/besan-laddoo');
+  });
+
+  test('ignores products it cannot find', async () => {
+    await show(grid('gone', 'kaju-katli'));
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  test('renders nothing when no product can be found', async () => {
+    await show(grid('gone', 'also-gone'));
+    expect(screen.toJSON()).toBeNull();
+  });
+
+  test('keeps the last card half width when the count is odd', async () => {
+    await show(grid('besan-laddoo', 'kaju-katli', 'plum-cake'));
+    const last = screen.getByRole('link', { name: /Plum cake/ });
+    expect(StyleSheet.flatten(last.props.style)).toMatchObject({ flex: 1 });
+    expect(last.parent?.children).toHaveLength(2);
+  });
+});
+
+describe('coupon', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test('copies its code, says so, then offers it again', async () => {
+    await show(
+      <Coupon
+        host={host}
+        block={{ id: 'c', type: 'coupon', title: '₹150 off', detail: 'On orders over ₹1,000', code: 'ROSHNI' }}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy code ROSHNI' }));
+    expect(host.onCopyCode).toHaveBeenCalledWith('ROSHNI');
+    expect(screen.getByText('Copied')).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTime(2000));
+    expect(screen.getByText('ROSHNI')).toBeOnTheScreen();
+  });
+});
+
+describe('countdown', () => {
+  const start = Date.parse('2027-10-29T12:00:30+05:30');
+  const ending = (endsAt: string) => (
+    <Countdown host={host} block={{ id: 't', type: 'countdown', label: 'Sale ends in', endsAt }} />
+  );
+  const tick = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+
+  // Counts only our one-second tickers. jest.getTimerCount() also sees React's scheduler.
+  const tickers = new Set<unknown>();
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(start);
+    tickers.clear();
+    const { setInterval: realSet, clearInterval: realClear } = globalThis;
+    jest.spyOn(globalThis, 'setInterval').mockImplementation(((fn: () => void, ms?: number) => {
+      const id = realSet(fn, ms);
+      if (ms === 1000) tickers.add(id);
+      return id;
+    }) as typeof setInterval);
+    jest.spyOn(globalThis, 'clearInterval').mockImplementation((id) => {
+      tickers.delete(id);
+      realClear(id);
+    });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  test('ticks on screen without changing what is spoken every second', async () => {
+    await show(ending('2027-10-29T14:01:45+05:30'));
+    const spoken = 'Sale ends in 2 hours 1 minute 15 seconds';
+    expect(screen.getByLabelText(spoken)).toBeOnTheScreen();
+    await tick(3000);
+    expect(screen.getByText('12', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByLabelText(spoken)).toBeOnTheScreen();
+  });
+
+  test('stops at zero and stops ticking', async () => {
+    await show(ending('2027-10-29T12:00:32+05:30'));
+    await tick(5000);
+    expect(screen.getAllByText('00', { includeHiddenElements: true })).toHaveLength(3);
+    expect(tickers.size).toBe(0);
+  });
+
+  test('stops ticking when removed', async () => {
+    await show(ending('2027-10-29T14:00:00+05:30'));
+    expect(tickers.size).toBe(1);
+    await screen.unmount();
+    expect(tickers.size).toBe(0);
+  });
+});
+
+test('text card shows its sentence', async () => {
+  await show(<TextCard host={host} block={{ id: 't', type: 'text', body: 'Baked this morning.' }} />);
+  expect(screen.getByText('Baked this morning.')).toBeOnTheScreen();
+});

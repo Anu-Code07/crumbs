@@ -6,6 +6,8 @@ export type Theme = {
   muted: string;
   card: string;
   hero: string;
+  /** The disc behind the banner's dessert. */
+  heroSoft: string;
   heroInk: string;
   accent: string;
   nav: string;
@@ -15,6 +17,7 @@ export type Theme = {
   floorWarm: string;
   stageCool: string;
   floorCool: string;
+  decoration: 'none' | 'garland' | 'snow';
 };
 
 export const themes: Record<ThemeName, Theme> = {
@@ -24,6 +27,7 @@ export const themes: Record<ThemeName, Theme> = {
     muted: '#57496B',
     card: '#FFFFFF',
     hero: '#2F62F5',
+    heroSoft: '#5C8CFF',
     heroInk: '#FFFFFF',
     accent: '#FFC94A',
     nav: '#2A1636',
@@ -33,6 +37,7 @@ export const themes: Record<ThemeName, Theme> = {
     floorWarm: '#FFB5CF',
     stageCool: '#D3EDC4',
     floorCool: '#B5DBA2',
+    decoration: 'none',
   },
   diwali: {
     bg: '#2B0B33',
@@ -40,6 +45,7 @@ export const themes: Record<ThemeName, Theme> = {
     muted: '#DCC3E0',
     card: '#4A1C55',
     hero: '#FF4F87',
+    heroSoft: '#FF7A6B',
     heroInk: '#2B0B33',
     accent: '#FFB000',
     nav: '#14041A',
@@ -49,6 +55,7 @@ export const themes: Record<ThemeName, Theme> = {
     floorWarm: '#561660',
     stageCool: '#41307F',
     floorCool: '#2D1F60',
+    decoration: 'garland',
   },
   christmas: {
     bg: '#0B3B2C',
@@ -56,6 +63,7 @@ export const themes: Record<ThemeName, Theme> = {
     muted: '#BFDCCF',
     card: '#17553F',
     hero: '#CF2234',
+    heroSoft: '#EE4A55',
     heroInk: '#FFFFFF',
     accent: '#FFD15C',
     nav: '#052219',
@@ -65,6 +73,7 @@ export const themes: Record<ThemeName, Theme> = {
     floorWarm: '#F4FAF7',
     stageCool: '#B3202F',
     floorCool: '#F4FAF7',
+    decoration: 'snow',
   },
 };
 
