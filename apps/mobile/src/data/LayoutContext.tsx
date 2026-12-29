@@ -1,29 +1,32 @@
 import { themeNames, ThemeProvider, type Layout } from '@crumbs/blocks';
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { getBundledLayout } from './bundled';
+import { layoutCache, layoutSource } from './supabase';
+import { useLiveLayout } from './useLiveLayout';
 
 type CurrentLayout = {
   layout: Layout;
+  /** Home reports whether it is on screen and scrolled to the top, when a change is welcome. */
+  setSettled(settled: boolean): void;
   /** Development only: steps through the bundled layouts. Undefined in release builds. */
   showNext: (() => void) | undefined;
 };
 
 const LayoutContext = createContext<CurrentLayout | null>(null);
 
-/** The one place that decides which layout is live. Realtime and the cache plug in here later. */
 export function LayoutProvider({ children }: { children: ReactNode }) {
-  const [index, setIndex] = useState(0);
-  const name = themeNames[index % themeNames.length] ?? 'everyday';
-  const current = useMemo<CurrentLayout>(
-    () => ({
-      layout: getBundledLayout(name),
-      showNext: __DEV__ ? () => setIndex((i) => i + 1) : undefined,
-    }),
-    [name],
-  );
+  const { layout, setSettled, preview } = useLiveLayout(layoutSource, layoutCache);
+  const current = useMemo<CurrentLayout>(() => {
+    const next = themeNames[(themeNames.indexOf(layout.theme) + 1) % themeNames.length];
+    return {
+      layout,
+      setSettled,
+      showNext: __DEV__ && next ? () => preview(getBundledLayout(next)) : undefined,
+    };
+  }, [layout, setSettled, preview]);
   return (
     <LayoutContext.Provider value={current}>
-      <ThemeProvider name={current.layout.theme}>{children}</ThemeProvider>
+      <ThemeProvider name={layout.theme}>{children}</ThemeProvider>
     </LayoutContext.Provider>
   );
 }

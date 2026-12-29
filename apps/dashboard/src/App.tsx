@@ -1,3 +1,4 @@
+import { bundledProducts, pickLayout } from '@crumbs/blocks';
 import { themeNames, type BlockType, type ThemeName } from '@crumbs/blocks/schema';
 import { themes } from '@crumbs/blocks/theme';
 import { useEffect, useReducer, useState } from 'react';
@@ -6,7 +7,10 @@ import { BlockList } from './BlockList';
 import { everyBlock, reduce, start } from './draft';
 import { examples } from './examples';
 import { Preview } from './Preview';
-import { loadDraft, saveDraft } from './storage';
+import { PublishPanel } from './PublishPanel';
+import { sameLayout, type Server } from './server';
+import { loadDraft, saveDraft, toDocument } from './storage';
+import { usePublishing } from './usePublishing';
 
 const themeLabels: Record<ThemeName, string> = {
   everyday: 'Everyday',
@@ -14,7 +18,11 @@ const themeLabels: Record<ThemeName, string> = {
   christmas: 'Christmas',
 };
 
-export function App(_props: { server: null }) {
+const products = Object.fromEntries(bundledProducts.map((product) => [product.id, product]));
+const nothing = { products, onNavigate: () => {}, onCopyCode: async () => false };
+
+export function App({ server }: { server: Server | null }) {
+  const publishing = usePublishing(server);
   const [history, dispatch] = useReducer(reduce, null, () =>
     start(loadDraft() ?? examples.everyday),
   );
@@ -22,6 +30,12 @@ export function App(_props: { server: null }) {
   const layout = history.present;
 
   useEffect(() => setSaved(saveDraft(layout)), [layout]);
+
+  const { published, signedIn, busy } = publishing;
+  const live = published?.versions.find(({ number }) => number === published.liveNumber);
+  const isLive = live !== undefined && sameLayout(live.layout, toDocument(layout));
+  // The app would refuse a layout that shows nothing, for example one empty group.
+  const showsNothing = pickLayout([toDocument(layout)], nothing) === null;
 
   const add = (type: BlockType, parent?: string) => {
     const usedIds = everyBlock(layout).map((block) => block.id);
@@ -34,7 +48,15 @@ export function App(_props: { server: null }) {
       <header>
         <h1>Home screen</h1>
         <span role="status">
-          {saved ? 'Draft saved in this browser' : 'This browser won’t save the draft'}
+          {!saved
+            ? 'This browser won’t save the draft'
+            : !published
+              ? 'Draft saved in this browser'
+              : isLive
+                ? 'Live on phones'
+                : live
+                  ? 'Unpublished changes'
+                  : 'Not published yet'}
         </span>
         <button
           className="pill"
@@ -43,6 +65,16 @@ export function App(_props: { server: null }) {
         >
           Undo
         </button>
+        {signedIn && (
+          <button
+            className="publish"
+            disabled={busy || !published || isLive || showsNothing}
+            title={showsNothing ? 'Every group is empty, so phones would show nothing' : undefined}
+            onClick={() => publishing.publish(layout)}
+          >
+            Publish
+          </button>
+        )}
       </header>
       <main>
         <div className="blocks">
@@ -95,6 +127,7 @@ export function App(_props: { server: null }) {
               ))}
             </div>
           </section>
+          {server && <PublishPanel publishing={publishing} />}
         </div>
       </main>
     </>

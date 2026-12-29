@@ -42,7 +42,8 @@ async function start(live: unknown, cached?: string, offline = false) {
   const shown = () => hook.result.current.layout.slots.top[0]?.id;
   const publish = async (next: unknown) => {
     all.server.live = next;
-    await act(async () => all.server.notify());
+    // Not awaited: one test leaves an answer hanging on purpose.
+    await act(async () => void all.server.notify());
   };
   const settle = (value: boolean) => act(async () => hook.result.current.setSettled(value));
   return { ...all, hook, shown, publish, settle };

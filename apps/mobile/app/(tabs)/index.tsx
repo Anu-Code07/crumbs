@@ -1,4 +1,6 @@
 import { HomeHeader, HomeView } from '@crumbs/blocks';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBag } from '../../src/bag/BagContext';
 import { BagStrip } from '../../src/bag/BagStrip';
@@ -9,9 +11,25 @@ const logBlockError = (blockId: string, error: Error) =>
   console.warn(`Block "${blockId}" failed to render`, error);
 
 export default function HomeScreen() {
-  const { layout, showNext } = useCurrentLayout();
+  const { layout, setSettled, showNext } = useCurrentLayout();
   const { count } = useBag();
   const insets = useSafeAreaInsets();
+  const atTop = useRef(true);
+
+  useFocusEffect(
+    useCallback(() => {
+      setSettled(atTop.current);
+      return () => setSettled(false);
+    }, [setSettled]),
+  );
+  const onAtTopChange = useCallback(
+    (value: boolean) => {
+      atTop.current = value;
+      setSettled(value);
+    },
+    [setSettled],
+  );
+
   return (
     <HomeView
       layout={layout}
@@ -19,6 +37,7 @@ export default function HomeScreen() {
       topInset={insets.top}
       header={<HomeHeader bagCount={count} onTitleLongPress={showNext} />}
       middle={<BagStrip />}
+      onAtTopChange={onAtTopChange}
       onBlockError={logBlockError}
     />
   );

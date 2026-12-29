@@ -40,7 +40,7 @@ export type Schema<
   Slot extends string,
 > = {
   version: number;
-  themes: readonly Theme[];
+  themes: readonly [Theme, ...Theme[]];
   slots: readonly Slot[];
   /** Checks one block, for example while someone edits it. */
   block: z.ZodType<Blocks[keyof Blocks]>;

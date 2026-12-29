@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import type { BlockHost } from './host';
 import type { Layout } from './schema';
@@ -15,10 +15,14 @@ type Props = {
   middle?: ReactNode;
   /** Space for the status bar. Content scrolls below it, never under it. */
   topInset?: number;
+  /** Reports when the user scrolls away from the top, and when they return. */
+  onAtTopChange?: (atTop: boolean) => void;
   onBlockError?: (blockId: string, error: Error) => void;
 };
 
 const THEME_FADE_MS = 400;
+/** Close enough to the top that a changing layout won't surprise anyone. */
+const AT_TOP = 8;
 
 /** Home: React code with two slots the server fills. The dashboard preview shows this same view. */
 export function HomeView({ layout, host, onBlockError, ...rest }: Props) {
@@ -35,8 +39,16 @@ function HomeScroll({
   header,
   middle,
   topInset = 0,
-}: Pick<Props, 'header' | 'middle' | 'topInset'>) {
+  onAtTopChange,
+}: Pick<Props, 'header' | 'middle' | 'topInset' | 'onAtTopChange'>) {
   const { bg } = useTheme();
+  const atTop = useRef(true);
+  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const now = nativeEvent.contentOffset.y <= AT_TOP;
+    if (now === atTop.current) return;
+    atTop.current = now;
+    onAtTopChange?.(now);
+  };
   const background = useAnimatedStyle(() => ({
     backgroundColor: withTiming(bg, {
       duration: THEME_FADE_MS,
@@ -49,6 +61,8 @@ function HomeScroll({
       <Animated.ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
       >
         {header}
         <ServerSlot name="top" />
