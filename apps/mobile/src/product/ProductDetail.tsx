@@ -13,9 +13,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useBag } from '../bag/BagContext';
 import { Icon } from '../components/Icon';
 import { goBackToShop } from '../navigation';
+import { AddToBagButton } from './AddToBagButton';
 import { BiteableDoughnut } from './BiteableDoughnut';
 import {
   describeDoughnut,
@@ -31,7 +31,6 @@ import { Stage } from './Stage';
 export function ProductDetail({ product }: { product: Product }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { add } = useBag();
   const [flavour, setFlavour] = useState<Flavour>('strawberry');
   const [bites, setBites] = useState<Bites>(0);
 
@@ -121,13 +120,7 @@ export function ProductDetail({ product }: { product: Product }) {
             <FlavourPicker value={flavour} onChange={setFlavour} />
           </>
         )}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => add(product.id)}
-          style={[styles.add, { backgroundColor: theme.ink }]}
-        >
-          <Text style={[styles.addLabel, { color: theme.card }]}>Add to bag</Text>
-        </Pressable>
+        <AddToBagButton productId={product.id} />
       </View>
     </ScrollView>
   );
@@ -177,12 +170,4 @@ const styles = StyleSheet.create({
   price: { fontFamily: fonts.extraBold, fontSize: 23 },
   oldPrice: { textDecorationLine: 'line-through' },
   description: { fontSize: 17, lineHeight: 25 },
-  add: {
-    minHeight: 60,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 12,
-  },
-  addLabel: { fontFamily: fonts.bold, fontSize: 18 },
 });

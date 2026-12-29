@@ -1,6 +1,7 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import * as Haptics from 'expo-haptics';
+import { AccessibilityInfo } from 'react-native';
 import { nextBites } from '../product/doughnut';
 
 jest.mock('expo-haptics', () => ({
@@ -63,6 +64,27 @@ test('add to bag shows up on home', async () => {
   await press('Back to shop');
   expect(screen).toHavePathname('/');
   expect(screen.getByLabelText('Bag, 1 item')).toBeOnTheScreen();
+});
+
+test('add to bag confirms each tap, then offers itself again', async () => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  await open('plum-cake');
+  jest.useFakeTimers();
+  try {
+    await press('Add to bag');
+    expect(announce).toHaveBeenLastCalledWith('Added to bag, 1 item');
+    await act(() => jest.advanceTimersByTime(1500));
+    await press('Added');
+    expect(announce).toHaveBeenLastCalledWith('Added to bag, 2 items');
+    // The second tap restarts the wait, so the first tap's timer must not end it early.
+    await act(() => jest.advanceTimersByTime(1500));
+    expect(screen.getByRole('button', { name: 'Added' })).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTime(500));
+    expect(screen.getByRole('button', { name: 'Add to bag' })).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+    announce.mockRestore();
+  }
 });
 
 test.each(['cronut', 'constructor'])('an unknown dessert (%s) offers a way back', async (id) => {

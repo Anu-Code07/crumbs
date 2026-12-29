@@ -17,8 +17,8 @@ export function Banner({ block, host }: BlockProps<'banner'>) {
       <Decorative style={styles.art}>
         <BannerArt name={block.art} />
       </Decorative>
-      {/* Capped: past this, long words break mid-word in the narrow column. */}
-      <Text maxFontSizeMultiplier={1.3} style={[type.banner, styles.headline, { color: theme.heroInk }]}>
+      {/* Capped: "Gingerbread" breaks mid-word in this column from about 1.18. */}
+      <Text maxFontSizeMultiplier={1.15} style={[type.banner, styles.headline, { color: theme.heroInk }]}>
         {block.headline}
       </Text>
       <View style={styles.cta}>

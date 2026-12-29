@@ -17,8 +17,8 @@ export function Countdown({ block }: BlockProps<'countdown'>) {
   }, [done]);
 
   // Refreshed only when the minute changes, so a screen reader isn't fed a new label every second.
-  const [first, second] = tiles;
-  const spoken = useMemo(() => label, [block.endsAt, first, second, done]);
+  const minutesLeft = Math.floor((Date.parse(block.endsAt) - now) / 60_000);
+  const spoken = useMemo(() => label, [block.endsAt, minutesLeft, done]);
 
   return (
     <View

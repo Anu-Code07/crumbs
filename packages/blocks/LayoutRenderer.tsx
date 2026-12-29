@@ -102,6 +102,11 @@ function renderBlock(block: Block, host: BlockHost): ReactElement | null {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: spacing.screenPadding, paddingBottom: spacing.navSpace },
+  // The top padding keeps the bag's badge, which overhangs the header, from being clipped.
+  content: {
+    paddingTop: 4,
+    paddingHorizontal: spacing.screenPadding,
+    paddingBottom: spacing.navSpace,
+  },
   slot: { marginBottom: spacing.blockGap },
 });

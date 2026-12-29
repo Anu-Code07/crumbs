@@ -136,6 +136,13 @@ describe('countdown', () => {
     expect(screen.getByLabelText(spoken)).toBeOnTheScreen();
   });
 
+  test('keeps the spoken minutes right when showing days', async () => {
+    await show(ending('2027-11-08T12:50:30+05:30'));
+    expect(screen.getByLabelText('Sale ends in 10 days 0 hours 50 minutes')).toBeOnTheScreen();
+    await tick(30 * 60_000);
+    expect(screen.getByLabelText('Sale ends in 10 days 0 hours 20 minutes')).toBeOnTheScreen();
+  });
+
   test('stops at zero and stops ticking', async () => {
     await show(ending('2027-10-29T12:00:32+05:30'));
     await tick(5000);
