@@ -34,3 +34,8 @@ export function formatPrice(paise: number): string {
   const grouped = head ? `${head},${rupees.slice(-3)}` : rupees;
   return rest === 0 ? `₹${grouped}` : `₹${grouped}.${String(rest).padStart(2, '0')}`;
 }
+
+/** Ids come from the server, so "constructor" must not find JavaScript's own object properties. */
+export function findProduct(products: Record<string, Product>, id: string): Product | undefined {
+  return Object.hasOwn(products, id) ? products[id] : undefined;
+}

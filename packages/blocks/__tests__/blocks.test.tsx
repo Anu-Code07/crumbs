@@ -66,7 +66,7 @@ describe('grid', () => {
   });
 
   test('renders nothing when no product can be found', async () => {
-    await show(grid('gone', 'also-gone'));
+    await show(grid('gone', 'constructor', 'toString'));
     expect(screen.toJSON()).toBeNull();
   });
 
